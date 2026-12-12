@@ -37,6 +37,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { Workflows } from "./panels/Workflows";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
   api,
@@ -74,8 +75,8 @@ const capabilities: [LucideIcon, string, Panel?][] = [
   [Files, "File Management"],
   [Search, "Web Search"],
   [BookOpen, "Research"],
-  [Workflow, "Automation"],
-  [Blocks, "Custom Workflows"],
+  [Workflow, "Automation", "Automation"],
+  [Blocks, "Custom Workflows", "Custom Workflows"],
   [BrainCircuit, "Memory", "Memory"],
   [Database, "Query Management", "Queries"],
   [Settings, "Settings", "Settings"],
@@ -294,6 +295,14 @@ function App() {
     bus.stop();
     idle();
   }
+  async function respond(query: string, reply: Reply, seq: number) {
+    setTurns((prev) =>
+      [{ ...reply, query, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 100),
+    );
+    transition("RESPONDING");
+    if (reply.action !== "stop") await bus.speak(reply.response);
+    if (seq === session.seq) idle();
+  }
   async function submit(raw: string, voice = false) {
     const query = raw.trim();
     const phrase = query
@@ -356,16 +365,41 @@ function App() {
             break;
         }
       }
-      setTurns((prev) =>
-        [{ ...reply, query, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 100),
-      );
-      transition("RESPONDING");
-      if (action !== "stop") await bus.speak(reply.response);
-      if (seq === session.seq) idle();
+      await respond(query, reply, seq);
     } catch (e) {
       if (seq === session.seq) failure(String(e));
     }
   }
+  useEffect(() => {
+    if (!config?.workflows.some((w) => w.daily)) return;
+    let disposed = false,
+      pending = false;
+    const idleForBriefing = () =>
+      session.connected &&
+      !session.asleep &&
+      (bus.state === "LISTENING" || bus.state === "STANDBY");
+    async function check() {
+      const now = new Date();
+      const time = pad(now.getHours()) + ":" + pad(now.getMinutes());
+      if (pending || !idleForBriefing() || !config?.workflows.some((w) => w.daily === time)) return;
+      pending = true;
+      try {
+        const due = await api<{ name: string; reply: Reply } | null>("schedule", {});
+        if (!disposed && due && idleForBriefing())
+          await respond("Daily · " + due.name, due.reply, ++session.seq);
+      } catch (e) {
+        if (!disposed && session.connected) failure(String(e));
+      } finally {
+        pending = false;
+      }
+    }
+    void check();
+    const timer = setInterval(check, 5000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [config, bus]);
   bus.onState = transition;
   bus.onText = (t) => void submit(t, true);
   bus.onError = failure;
@@ -635,6 +669,17 @@ function App() {
           }
           close={() => open()}
         >
+          {(panel === "Automation" || panel === "Custom Workflows") && (
+            <Workflows
+              config={boot.config}
+              save={save}
+              schedule={panel === "Automation"}
+              run={(name) => {
+                open();
+                void submit("run " + name);
+              }}
+            />
+          )}
           {panel === "Queries" && <QueryEditor boot={boot} save={save} />}
           {panel === "Settings" && <Preferences boot={boot} save={save} close={() => open()} />}
           {panel === "Calculator" && <Calculator />}

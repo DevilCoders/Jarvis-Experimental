@@ -67,6 +67,10 @@ def rank(text: str, pattern: str, mode: str) -> tuple[float, str]:
     return 0, "none"
 
 
+def expand(template: str, variables: dict) -> str:
+    return re.sub(r"{(\w+)}", lambda m: variables.get(m[1], m[0]), template)
+
+
 class RuleBasedProvider(AssistantProvider):
     async def generate_response(self, query: str, context: dict) -> Reply:
         text = normalize(query)
@@ -82,9 +86,7 @@ class RuleBasedProvider(AssistantProvider):
                 if score and (best is None or key > best):
                     best, found, method = key, rule, kind
         template = random.choice(found.responses) if found else context["fallback"]
-        response = re.sub(
-            r"{(\w+)}", lambda m: context["variables"].get(m[1], m[0]), template
-        )
+        response = expand(template, context["variables"])
         return Reply(
             response=response,
             action=found.action if found else None,

@@ -21,7 +21,8 @@ export type Settings = {
   debug: boolean;
   fallback: string;
 };
-export type Config = { rules: Rule[]; settings: Settings };
+export type Briefing = { id: string; name: string; steps: string[]; daily: string | null };
+export type Config = { rules: Rule[]; settings: Settings; workflows: Briefing[] };
 export type Metrics = {
   cpu: number;
   ram: number;

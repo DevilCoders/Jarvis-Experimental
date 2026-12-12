@@ -3,6 +3,7 @@ import logging
 import os
 import socket
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 import uvicorn
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .providers.base import AssistantProvider
-from .providers.rule_based import RuleBasedProvider
+from .providers.rule_based import RuleBasedProvider, normalize
 from .speech.audio import VOICES, Recognizer, Synthesizer, languages
 from .store import Database, Store
 from .system import ACTIONS, metrics, variables
@@ -96,6 +97,10 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
             "fallback": config.settings.fallback,
             "variables": variables(await run_in_threadpool(metrics)),
         }
+        command = normalize(message.text).removeprefix("jarvis ")
+        for flow in config.workflows:
+            if command == flow.trigger:
+                return flow.brief(config.rules, context["variables"])
         answer = await engine.generate_response(message.text, context)
         if answer["action"] is not None and answer["action"] not in ACTIONS:
             raise HTTPException(422, "Unknown action")
@@ -105,6 +110,14 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
             answer["score"],
         )
         return answer
+
+    @app.post("/api/schedule")
+    def schedule():
+        due = store.claim_due(datetime.now())
+        if due is None:
+            return None
+        flow, rules = due
+        return {"name": flow.name, "reply": flow.brief(rules, variables(metrics()))}
 
     @app.post("/api/speech")
     def speech(message: Message):
@@ -125,6 +138,7 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
         try:
             config = store.load()
             phrases = [p for r in config.rules if r.enabled for p in r.patterns]
+            phrases.extend(flow.trigger for flow in config.workflows)
             text = await run_in_threadpool(
                 recognizer.transcribe, raw, config.settings.language, phrases
             )

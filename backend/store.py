@@ -1,13 +1,15 @@
 import json
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .providers.rule_based import Answer, Rule
+from .providers.rule_based import Answer, Rule, normalize, without_name
 from .speech.audio import VOICES
+from .workflows import Workflow
 
 
 class Settings(BaseModel):
@@ -39,6 +41,34 @@ class Database(BaseModel):
     rules: list[Rule] = Field(max_length=1000)
     settings: Settings = Field(default_factory=Settings)
 
+    workflows: list[Workflow] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def check_workflows(self):
+        names = {
+            without_name(normalize(p)) for rule in self.rules for p in rule.patterns
+        }
+        ids = set()
+        by_id = {r.id: r for r in self.rules}
+        for flow in self.workflows:
+            if flow.trigger in names or flow.id in ids:
+                raise ValueError(f"Duplicate workflow or query trigger: {flow.trigger}")
+            ids.add(flow.id)
+            names.add(flow.trigger)
+            length = 0
+            for key in flow.steps:
+                rule = by_id.get(key)
+                if not rule or rule.action not in (None, "get_system_info"):
+                    raise ValueError(
+                        f"Edit workflow '{flow.name}' first. Use existing read-only steps."
+                    )
+                length += max(map(len, rule.responses)) + 1
+            if length > 1200:
+                raise ValueError(
+                    f"Shorten the replies in '{flow.name}' to 1200 characters total"
+                )
+        return self
+
     @field_validator("rules")
     @classmethod
     def unique(cls, rules):
@@ -55,7 +85,12 @@ class Store:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
             )
-            defaults = json.loads(Path(__file__).with_name("defaults.json").read_text(encoding="utf-8"))
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS schedule (id TEXT PRIMARY KEY, last_slot TEXT NOT NULL)"
+            )
+            defaults = json.loads(
+                Path(__file__).with_name("defaults.json").read_text(encoding="utf-8")
+            )
             db.execute(
                 "INSERT OR IGNORE INTO config VALUES(1, ?)",
                 (Database(rules=defaults).model_dump_json(),),
@@ -72,3 +107,25 @@ class Store:
             db.execute(
                 "UPDATE config SET payload=? WHERE id=1", (data.model_dump_json(),)
             )
+
+    def claim_due(self, now: datetime) -> tuple[Workflow, list[Rule]] | None:
+        """Reserve one workflow per local time slot, even across restarts or tabs."""
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            config = Database.model_validate_json(
+                db.execute("SELECT payload FROM config WHERE id=1").fetchone()[0]
+            )
+            enabled = {r.id for r in config.rules if r.enabled}
+            for flow in config.workflows:
+                if flow.daily != now.strftime("%H:%M") or not enabled.issuperset(
+                    flow.steps
+                ):
+                    continue
+                cursor = db.execute(
+                    "INSERT INTO schedule VALUES (?, ?) ON CONFLICT(id) DO UPDATE "
+                    "SET last_slot=excluded.last_slot WHERE last_slot != excluded.last_slot",
+                    (flow.id, now.strftime("%Y-%m-%d %H:%M")),
+                )
+                if cursor.rowcount:
+                    return flow, config.rules
+        return None

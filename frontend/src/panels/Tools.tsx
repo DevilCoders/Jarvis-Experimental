@@ -23,6 +23,8 @@ import {
 } from "../services/api";
 
 export type Panel =
+  | "Custom Workflows"
+  | "Automation"
   | "Queries"
   | "Settings"
   | "Memory"
@@ -297,7 +299,9 @@ export function QueryEditor({ boot, save }: { boot: Boot; save: SaveConfig }) {
           </div>
           {incoming && (
             <div className="tools">
-              Replace current data with {incoming.rules.length} queries?
+              Replace current data with {incoming.rules.length} queries and{" "}
+              {Array.isArray(incoming.workflows) ? incoming.workflows.length : 0} workflows,
+              including any daily schedules?
               <button onClick={() => void commit(incoming, "Import complete")}>Replace</button>
               <button onClick={() => setIncoming(undefined)}>Cancel</button>
             </div>

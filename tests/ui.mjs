@@ -162,6 +162,43 @@ try {
     .getByText(/Orbital test/)
     .waitFor();
   console.log("PASS fallback, settings, sleep/wake, edit, backup, restore, restart persistence");
+  await button("Custom Workflows").click();
+  await button("New workflow").click();
+  await page.getByLabel("Workflow name").fill("Morning briefing");
+  await page.getByLabel("Step 1").selectOption("time");
+  await button("Add step").click();
+  await page.getByLabel("Step 2").selectOption("date");
+  await button("Move up").last().click();
+  await button("Save workflow").click();
+  await button("Run").click();
+  await page
+    .locator(".chat")
+    .getByText(/Today is .+ The time is/)
+    .waitFor();
+  await button("Automation").click();
+  await button("Schedule").click();
+  const next = new Date(Date.now() + 3600000);
+  const localTime = [next.getHours(), next.getMinutes()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  await page.getByLabel("Daily time").fill(localTime);
+  await button("Save workflow").click();
+  await page.getByText("Daily · " + localTime, { exact: false }).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/workflow.png" });
+  await close();
+  await page.reload();
+  await state("LISTENING");
+  await cmd("Jarvis, run morning briefing");
+  await page
+    .locator(".chat")
+    .getByText(/Today is .+ The time is/)
+    .waitFor();
+  await button("Custom Workflows").click();
+  await button("Delete Morning briefing").click();
+  await button("Confirm delete").click();
+  await page.getByText(/Try a morning briefing/).waitFor();
+  await close();
+  console.log("PASS create, reorder, run, schedule, reload and delete a workflow");
   await button("Open calculator").click();
   for (const key of ["2", "×", "7", "="]) await button(key).click();
   assert.equal(await dialog.locator("output").innerText(), "14");

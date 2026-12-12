@@ -4,9 +4,13 @@ A fullscreen local desktop assistant. The rule engine responds to phrases you re
 
 ![J.A.R.V.I.S. speaking with the live waveform](docs/screenshots/Jarvis-speaking.png)
 
-[Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Development log](docs/PROGRESS.md)
+[Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Daily briefings](docs/screenshots/Jarvis-automation.png) · [Development log](docs/PROGRESS.md)
 
 ## Downloads
+
+Linux x64 is the primary target. Windows x64 is also supported. Both builds include the Python service, English speech model, and voice engine. No separate Python or Node installation is needed to run a packaged build.
+
+### Linux x64
 
 Use **Code → Download ZIP** on GitHub for the complete source, tests, and setup scripts. Check [Releases](https://github.com/DevilCoders/Jarvis-Experimental/releases) for packaged builds. To run the Linux x86-64 archive, download `Jarvis-linux-x64.tar.gz` and `SHA256SUMS` to the same folder and run the following commands in that folder.
 
@@ -17,6 +21,15 @@ tar -xzf Jarvis-linux-x64.tar.gz
 ```
 
 Check that the archive reports `OK` before extracting. Keep the whole extracted folder together. The app runs on your desktop and requires a Linux graphical session.
+
+### Windows x64
+
+Choose one option from [Releases](https://github.com/DevilCoders/Jarvis-Experimental/releases).
+
+- **Jarvis-Setup-x64.exe** installs for the current user, adds a Start menu entry and supports removal in Windows Settings → Apps. Close any running copy before upgrading. Uninstalling preserves the profile.
+- **Jarvis-windows-x64.zip** is a portable application folder. Extract the complete ZIP first, then open `Jarvis-win32-x64\Jarvis.exe`. The app uses the same per-user profile as the installer.
+
+The builds are unsigned. Compare the SHA-256 printed by `Get-FileHash .\Jarvis-Setup-x64.exe` in PowerShell with the entry in the release's `SHA256SUMS`. For the ZIP, substitute its name. Windows may warn about an unknown publisher. If required for speech, install Microsoft's [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). Allow microphone access for desktop applications in Windows privacy settings.
 
 ## Build from source on Linux x86-64
 
@@ -32,6 +45,17 @@ Setup installs the locked Node dependencies, Electron, Python packages, and the 
 Electron starts and stops its own loopback service on a dynamic port. Escape exits fullscreen. The window controls minimize, toggle fullscreen and quit. On Linux, Electron needs working Chromium sandbox support. Use a host that permits user namespaces or a distribution-supported Chromium sandbox configuration.
 
 For local browser development, `npm run serve` starts the compiled UI and service on 127.0.0.1 port 3210. Use that exact host. It checks Host, Origin and a custom request header. Do not expose this service to a public network or an untrusted multi-user host. Other local processes can reach the same service. Desktop window controls are exclusive to Electron.
+
+## Build from source on Windows x64
+
+Use Python 3.12 x64 on PATH as `python`, Node.js 24 and PowerShell. Install Inno Setup 6 to build the installer. Run the following in a PowerShell session that permits local scripts.
+
+```powershell
+.\scripts\install.ps1
+npm.cmd start
+```
+
+With the application closed, run `npm.cmd run package` to build the ZIP and installer in `release`. The optional Windows integration check `.\tests\windows.ps1` uses installed Chrome, runs the installed app against a temporary profile, and uninstalls the test copy. Run this check on an isolated test machine with no existing installation.
 
 ## First conversation
 
@@ -61,7 +85,16 @@ Open **Queries** or **Query Management**. Add one trigger and one answer per lin
 ]
 ```
 
-Variables include `{time}`, `{date}`, `{cpu}`, `{ram}`, `{available}` (GB), `{gpu}`, `{vram}` and `{temp}`. The Test control evaluates the saved rules without executing actions. Export JSON saves the rules. Backup includes settings. Import / restore replaces the selected configuration after confirmation and validation. Export a backup before replacing your defaults. To reset, import [the default query array](backend/defaults.json). Disabling or deleting a built-in also disables its phrase shortcuts. The sidebar still opens the editor and settings.
+Variables include `{time}`, `{date}`, `{cpu}`, `{ram}`, `{available}` (GB), `{gpu}`, `{vram}` and `{temp}`. The Test control evaluates the saved rules without executing actions. Export JSON saves the rules. Backup includes settings, workflows and daily schedules. Import / restore replaces the selected configuration after confirmation and validation. Export a backup before replacing your defaults. To reset, import [the default query array](backend/defaults.json). Disabling or deleting a built-in also disables its phrase shortcuts. The sidebar still opens the editor and settings.
+
+## Custom workflows and automation
+
+1. Open **Custom Workflows → New workflow** and name it “Morning briefing”.
+2. Choose a first query such as today's date. Use **Add step** for time and system status. Use the arrows to reorder up to eight steps, then save.
+3. Choose **Run** or say “Jarvis, run morning briefing”. The assistant reads the combined answers in order with fresh values. Only plain replies and system information are eligible. Workflows cannot dispatch actions, launch applications or call other workflows.
+4. Under **Automation**, choose **Schedule**, enter a local daily time and save. Clear the schedule to return to manual operation. Each scheduled slot can run once across restarts. The app must be open, awake, connected to the local service and idle during the scheduled minute. Missed briefings are skipped. Speech settings apply.
+
+Disabling a step's query pauses its workflows. Remove it from the workflow before deleting it or assigning a different action. Full backups can restore schedules, so review imports before confirming replacement. Query-only exports omit workflows.
 
 ## Storage and trust
 
@@ -86,7 +119,7 @@ npm run test:desktop
 npm run package
 ```
 
-The Python suite checks matching, storage, validation, origin restrictions, WebSocket metrics and offline speech. The UI suite starts temporary services and Chromium, feeds synthesized audio through a virtual MediaStream, checks the waveform, edits and restores queries, restarts the service and verifies persistence. Set `CHROMIUM` if Chromium is outside /usr/bin/chromium. Set `SHOTS` to an existing directory to capture screenshots. The headless Electron check requires native Chromium sandbox support and uses a fake microphone and a temporary profile.
+The Python suite checks matching, storage, validation, origin restrictions, WebSocket metrics and offline speech. The UI suite starts temporary services and Chromium, feeds synthesized audio through a virtual MediaStream, checks the waveform, edits and restores queries, restarts the service and verifies persistence. Set `CHROMIUM` if Chromium is outside /usr/bin/chromium. Set `SHOTS` to an existing directory to capture screenshots. The Electron check (headless on Linux) requires native Chromium sandbox support and uses a fake microphone and a temporary profile.
 
 Packaging creates an unpacked, unsigned Linux build at `release/Jarvis-linux-x64/Jarvis`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
 
@@ -95,4 +128,4 @@ JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" npm run
 JARVIS_BINARY="$PWD/release/Jarvis-linux-x64/Jarvis" npm run test:desktop
 ```
 
-This prototype targets Linux x86-64. Windows and macOS packages, physical microphone performance and distribution signing have not been verified. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.
+Automated tests use synthetic microphone input. Verify real-world acoustics and device permissions on your computer. The packages are unsigned. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.

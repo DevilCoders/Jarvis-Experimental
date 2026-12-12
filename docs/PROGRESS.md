@@ -18,3 +18,7 @@ Release verification — repeated installation with npm ci, separated map data f
 Remaining validation — test physical audio input and acoustic echo in the target room. Verify other operating systems, additional speech languages, hardware-specific sensors and signing separately. AI-backed and privileged capabilities remain locked.
 
 Windows packaging — target Windows x64 alongside primary Linux x64. Added native Python launchers, a portable ZIP and a per-user Inno Setup installer. The release workflow checks both targets and verifies installation and removal on a Windows runner. No macOS build is planned.
+
+Workflow milestone — added named, ordered read-only briefings with manual, voice and daily triggers. Daily time slots are claimed atomically in SQLite. Configuration backups include schedules and accept previous backups. Added tests for duplicate triggers, prohibited actions, unavailable steps, competing clients, restart persistence, and GUI workflow editing.
+
+Speech correction — the Windows speech round-trip produced an incomplete transcription. The local recognizer now considers near-tied full-command hypotheses while keeping unknown and unrestricted speech on the normal fallback path.

@@ -1104,3 +1104,22 @@ textarea {
     margin-bottom: 2vh;
   }
 }
+.briefings small {
+  display: block;
+  margin: 0.6em 0 1em;
+}
+.briefings .rule small {
+  margin: 0;
+}
+.briefings .rule {
+  flex-wrap: wrap;
+}
+.briefings .ruleName {
+  min-width: 8rem;
+}
+.briefings select {
+  min-width: 4em;
+}
+.briefings button:disabled {
+  opacity: 0.5;
+}
