@@ -120,6 +120,25 @@ try {
   console.log(
     "PASS encrypted memory, concept search, archive isolation, private recall and lock on reload",
   );
+  await open("Builder");
+  await fill("Project name", "Orbit");
+  await click("Create project");
+  await panel.locator(".monaco-editor").first().waitFor();
+  await shot("editor");
+  await panel.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("<!-- Draft -->");
+  await click("Save");
+  await click("Confirm save");
+  await panel.getByText("Saved index.html").waitFor();
+  await panel.getByLabel("Restore checkpoint").selectOption({ index: 1 });
+  await panel.getByText("Review checkpoint before saving.").waitFor();
+  await click("Confirm save");
+  await panel.getByText("Saved index.html").waitFor();
+  await click("Preview");
+  await panel.frameLocator("iframe").getByText("Mission control").waitFor();
+  await close();
+  console.log("PASS Monaco project, diff, checkpoint, restoration and sandbox preview");
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

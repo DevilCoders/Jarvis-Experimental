@@ -9,6 +9,17 @@ let backend,
   win,
   quitting = false;
 
+function projectPath(name) {
+  if (typeof name !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,55}$/.test(name))
+    throw Error("Invalid project");
+  const dir = path.join(app.getPath("userData"), "config", "projects", name);
+  if (
+    !fs.lstatSync(dir).isDirectory() ||
+    fs.realpathSync(dir) !== path.join(fs.realpathSync(path.dirname(dir)), name)
+  )
+    throw Error("Choose a local project first.");
+  return dir;
+}
 function open(origin) {
   win = new BrowserWindow({
     width: 1550,
@@ -44,6 +55,11 @@ function open(origin) {
     ipcMain.on(name, (e) => {
       if (trusted(e.senderFrame)) fn();
     });
+  ipcMain.handle("project", async (e, name) => {
+    if (!trusted(e.senderFrame)) throw Error("Invalid sender");
+    const error = await shell.openPath(projectPath(name));
+    if (error) throw Error(error);
+  });
   ipcMain.handle("browser", async (e) => {
     if (!trusted(e.senderFrame)) return false;
     const { response } = await dialog.showMessageBox(win, {

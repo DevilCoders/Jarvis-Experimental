@@ -123,3 +123,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.dialog:has(.builder, .station) {
+  width: min(1220px, 96vw);
+  max-height: 94dvh;
+}
+.ide {
+  display: grid;
+  grid-template-columns: minmax(170px, 21%) minmax(0, 1fr);
+  gap: 1em;
+}
+.monacoHost,
+.codezone iframe {
+  min-width: 0;
+  height: clamp(240px, 49vh, 650px);
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #18506d;
+  background: #020c14;
+}
+.dialogContent .monaco-editor textarea {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.dialogContent .monaco-editor button {
+  display: initial;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.dialogContent .monaco-editor svg {
+  width: initial;
+  height: initial;
+}
+.bench .codezone {
+  align-content: start;
+}
+.bench .explorer .rows {
+  max-height: 30vh;
+}
+.bench .explorer .rows button {
+  padding: 0.35em 0.4em;
+  text-align: left;
+}
+.bench .codezone iframe {
+  pointer-events: none;
+  background: white;
+}
+@media (max-width: 740px) {
+  .ide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -84,6 +84,7 @@ declare global {
       fullscreen: () => void;
       close: () => void;
       browser: () => Promise<boolean>;
+      project?: (name: string) => Promise<void>;
     };
   }
 }

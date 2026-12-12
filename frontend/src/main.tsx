@@ -41,6 +41,7 @@ import {
 import { Workflows } from "./panels/Workflows";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
+import { Builder } from "./panels/Builder";
 import { archive } from "./services/vault";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
@@ -78,7 +79,7 @@ const capabilities: [LucideIcon, string, Panel?][] = [
   [Hammer, "Build & Compile"],
   [ScanSearch, "Debug & Analyze", "Debug & Analyze"],
   [MonitorCog, "System Control", "System Control"],
-  [Files, "File Management"],
+  [Files, "File Management", "Builder"],
   [Search, "Web Search"],
   [BookOpen, "Research"],
   [Workflow, "Automation", "Automation"],
@@ -284,6 +285,11 @@ function App() {
     }, 4000);
   }
   function open(name?: Panel) {
+    if (
+      document.querySelector('.builder[data-dirty="true"]') &&
+      !window.confirm("Discard unsaved edits?")
+    )
+      return;
     if (name === "Browser" && window.desktop) {
       window.desktop.browser().catch(() => failure("Unable to launch the default browser"));
       return;
@@ -463,7 +469,7 @@ function App() {
       },
     );
     const keyboard = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPanel(undefined);
+      if (e.key === "Escape" && !e.defaultPrevented) open();
     };
     window.addEventListener("keydown", keyboard);
     return () => {
@@ -559,8 +565,9 @@ function App() {
             <nav>
               {tabs.map((tab) => {
                 const enabled =
-                  ["Chat", "Codex", "Browser", "Memory", "Queries", "Logs"].includes(tab) &&
-                  !(tab === "Codex" && boot?.ai.private_only);
+                  ["Chat", "Codex", "Builder", "Browser", "Memory", "Queries", "Logs"].includes(
+                    tab,
+                  ) && !(tab === "Codex" && boot?.ai.private_only);
                 return (
                   <button
                     key={tab}
@@ -752,6 +759,7 @@ function App() {
           )}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
+          {panel === "Builder" && <Builder />}
           {panel === "Memory" && (
             <>
               <div className="tools">

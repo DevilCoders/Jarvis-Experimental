@@ -26,13 +26,13 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import projects, vault
 from .providers.base import AssistantProvider
 from .providers.custom_api import Provider, ProviderError, installed_models
 from .providers.hub import AIHub, Ask, Selection
 from .providers.rule_based import RuleBasedProvider, normalize
 from .speech.audio import VOICES, Recognizer, Synthesizer, languages
 from .store import Database, Store
-from . import vault
 from .system import ACTIONS, metrics, variables
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +77,7 @@ def create_app(
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     host = origin.split("://")[1]
     app.include_router(vault.routes(store.path))
+    app.include_router(projects.routes(folder))
 
     @app.exception_handler(RequestValidationError)
     async def validation(request: Request, exc: RequestValidationError):
