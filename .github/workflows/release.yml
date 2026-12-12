@@ -28,18 +28,19 @@ jobs:
         run: bash scripts/install.sh
       - if: runner.os == 'Windows'
         run: ./scripts/install.ps1
-      - run: npm test
-      - run: npm run package
+      - run: python scripts/ci-check.py npm test
+      - run: python scripts/ci-check.py npm run package
       - name: Test Windows ZIP, installer, desktop app and uninstaller
         if: runner.os == 'Windows'
         run: |
-          ./tests/windows.ps1
+          python scripts/ci-check.py pwsh -NoProfile -File tests/windows.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           mkdir assets
           Copy-Item release/Jarvis-Setup-x64.exe,release/Jarvis-windows-x64.zip assets/
       - name: Test Linux packaged service and create archives
         if: runner.os == 'Linux'
         run: |
-          JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" CHROMIUM="$(command -v google-chrome)" npm run test:ui
+          JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" CHROMIUM="$(command -v google-chrome)" python scripts/ci-check.py npm run test:ui
           mkdir assets
           tar -C release -czf assets/Jarvis-linux-x64.tar.gz Jarvis-linux-x64
           git archive --prefix=Jarvis-Experimental/ --format=tar.gz -o "assets/Jarvis-Experimental-${GITHUB_REF_NAME##*/}.tar.gz" HEAD
