@@ -78,6 +78,7 @@ class Node:
                     return data
         except (
             ValueError,
+            OSError,
             TypeError,
             httpx.HTTPError,
             httpx.InvalidURL,

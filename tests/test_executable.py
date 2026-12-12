@@ -17,7 +17,8 @@ class Executable(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         app = FastAPI()
-        app.include_router(Registry(Path(folder) / "plugins.db").router)
+        self.path = Path(folder) / "plugins.db"
+        app.include_router(Registry(self.path).router)
         self.client = self.enterContext(TestClient(app))
         self.key = Ed25519PrivateKey.generate()
         self.example = json.loads(Path("examples/uppercase.json").read_text())
@@ -61,6 +62,23 @@ class Executable(unittest.TestCase):
             "/api/plugins/manage", json={"id": item["id"], "action": "disable"}
         )
         self.assertEqual(self.invoke(item).status_code, 404)
+
+    def test_worker_rejects_untrusted_publisher(self):
+        import sqlite3
+        from contextlib import closing
+
+        from backend.worker import worker_app
+
+        self.install()
+        with closing(sqlite3.connect(self.path)) as db:
+            pack = json.loads(db.execute("SELECT envelope FROM plugins").fetchone()[0])
+        with TestClient(worker_app(self.path.parent / "worker", "t" * 36, set())) as c:
+            r = c.post(
+                "/v1/transform",
+                headers={"Authorization": "Bearer " + "t" * 36},
+                json={"pack": pack, "text": "not approved"},
+            )
+            self.assertEqual(r.status_code, 403)
 
     def test_imports_and_memory_denied(self):
         for wat in [

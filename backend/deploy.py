@@ -30,7 +30,9 @@ class Change(Target):
 class Coordinator:
     def __init__(self, folder, private_only, registry, transport=None):
         self.pool = Pool(private_only, registry, transport)
-        self.root = folder / "projects"
+        # Normalize the trusted profile first (including Windows short names).
+        # The projects directory and all descendants must still be real paths.
+        self.root = folder.resolve() / "projects"
         self.db = folder / "deployments.db"
         self.lock = asyncio.Lock()
         self.pending = {}
@@ -172,6 +174,15 @@ class Coordinator:
             bundle.files["index.html"].encode(),
         )
         record = {**info, "continuous": continuous, "live": latest}
+        # Re-arming a watch on an unchanged release must retain its rollback point.
+        for saved in self.listing()["releases"]:
+            if (
+                saved["plan"]["site"] == plan.site
+                and not saved.get("reverted")
+                and saved["destinations"] == info["destinations"]
+                and saved["live"] == info["previous"] == latest
+            ):
+                record["previous"] = saved["previous"]
         return self.store(record, "Published and verified")
 
     async def publish(self, change: Publish):

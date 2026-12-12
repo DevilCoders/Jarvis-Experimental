@@ -145,6 +145,39 @@ class Workers(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("a" * 36, json.dumps(self.ops.listing()))
         self.verify("Version one")
 
+    async def test_rearm_retains_rollback(self):
+        await self.publish()
+        self.index.write_text("Version two")
+        await self.publish()
+        rearmed = await self.publish(True)
+        await self.ops.rollback(Change(site="Orbit", revision=rearmed["revision"]))
+        self.verify("Version one")
+
+    async def test_automatic_watch_pauses_on_failed_health(self):
+        await self.publish(True)
+        self.index.write_text("Version two")
+        self.fault = True
+        await self.ops.tick()
+        await self.ops.tick()
+        record = self.ops.listing()["releases"][0]
+        self.assertFalse(record["continuous"])
+        self.assertIn("Previous revisions verified", record["event"])
+        self.verify("Version one")
+
+    @unittest.skipIf(
+        os.name == "nt", "Creating test symlinks requires Windows developer privileges"
+    )
+    async def test_normalize_profile_but_reject_redirected_project(self):
+        alias = self.home / "alias"
+        alias.symlink_to(self.home, target_is_directory=True)
+        other = Coordinator(alias, False, None, self.transport)
+        self.assertEqual(other.snapshot(self.plan).files["index.html"], "Version one")
+        actual = self.home / "other"
+        self.project.rename(actual)
+        self.project.symlink_to(actual, target_is_directory=True)
+        with self.assertRaises(HTTPException):
+            other.snapshot(self.plan)
+
     async def test_invalid_key_blocks_entire_rollout(self):
         self.ops.pool.nodes["WEST"].token = "bad"
         with self.assertRaisesRegex(HTTPException, "401"):
