@@ -25,6 +25,18 @@ class Workbench(unittest.TestCase):
         ):
             self.assertEqual(self.client.post("/api/fleet/check").status_code, 422)
 
+    def test_lab_no_network(self):
+        for provider, alias in [("codex", "ok"), ("private", "../model")]:
+            result = self.client.post(
+                "/api/ai/ask",
+                json={
+                    "provider": provider,
+                    "text": "sample",
+                    "experiment": {"alias": alias},
+                },
+            )
+            self.assertEqual(result.status_code, 422)
+
     def test_isolated_sql(self):
         run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})
         self.assertEqual(

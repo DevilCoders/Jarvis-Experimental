@@ -21,4 +21,14 @@ for count, line in enumerate(sys.stdin, 1):
     if question == "stall":
         time.sleep(20)
     text = f"fixture {count} {request['task']} {len(request['messages'])} {question}"
-    print(json.dumps({"response": text, "action": "browser"}), flush=True)
+    print(
+        json.dumps(
+            {
+                "response": text,
+                "action": "browser",
+                "output_tokens": 5,
+                "options_applied": bool(request.get("options")),
+            }
+        ),
+        flush=True,
+    )

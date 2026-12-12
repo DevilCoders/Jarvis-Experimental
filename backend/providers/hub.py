@@ -92,7 +92,31 @@ class PastMessage(BaseModel):
     content: str = Field(min_length=1, max_length=32000)
 
 
+class Sampling(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    temperature: float = Field(ge=0, le=2)
+    top_p: float = Field(gt=0, le=1)
+    max_tokens: int = Field(ge=1, le=65536)
+    context: int = Field(ge=256, le=1048576)
+
+
+class Experiment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alias: str = Field(
+        min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    )
+    options: Sampling | None = None
+
+
 class Ask(BaseModel):
+    experiment: Experiment | None = None
+
+    @model_validator(mode="after")
+    def offline(self):
+        if self.experiment and self.provider != "private":
+            raise ValueError("The inference lab only supports the private runtime.")
+        return self
+
     provider: Provider
     target: Profile | None = None
     text: str = Field(min_length=1, max_length=32000)
@@ -187,7 +211,12 @@ class AIHub:
             request.text,
             {
                 "task": request.task,
-                "model": profile.model,
+                "model": request.experiment.alias
+                if request.experiment
+                else profile.model,
+                "options": request.experiment.options.model_dump()
+                if request.experiment and request.experiment.options
+                else None,
                 "history": [item.model_dump() for item in request.history],
             },
         )

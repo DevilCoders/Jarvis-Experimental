@@ -102,6 +102,8 @@ class LocalModelProvider(AssistantProvider):
             "instructions": INSTRUCTIONS[context["task"]],
             "messages": [*context["history"], {"role": "user", "content": query}],
         }
+        if context.get("options"):
+            payload["options"] = context["options"]
         async with self.lock:
             ok = False
             try:
@@ -115,7 +117,8 @@ class LocalModelProvider(AssistantProvider):
                     )
                     await process.stdin.drain()
                     line = await process.stdout.readline()
-                    text = json.loads(line)["response"]
+                    data = json.loads(line)
+                    text = data["response"]
                     if (
                         not isinstance(text, str)
                         or not text.strip()
@@ -123,13 +126,19 @@ class LocalModelProvider(AssistantProvider):
                     ):
                         raise ValueError
                     ok = True
-                    return Reply(
+                    reply = Reply(
                         response=text.strip(),
                         method="private",
                         match=context["model"],
                         action=None,
                         score=0,
                     )
+                    tokens = data.get("output_tokens")
+                    if type(tokens) is int and 0 < tokens <= 1_000_000:
+                        reply["output_tokens"] = tokens
+                    if "options" in payload:
+                        reply["options_applied"] = data.get("options_applied") is True
+                    return reply
             except TimeoutError as exc:
                 raise ProviderError(
                     "Private runtime timed out. No other provider was contacted."

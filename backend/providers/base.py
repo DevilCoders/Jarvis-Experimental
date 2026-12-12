@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class Reply(TypedDict):
@@ -8,6 +8,8 @@ class Reply(TypedDict):
     match: str | None
     method: str
     score: float
+    output_tokens: NotRequired[int]
+    options_applied: NotRequired[bool]
 
 
 class AssistantProvider(ABC):

@@ -1,3 +1,4 @@
+import { Lab } from "./Lab";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -58,6 +59,7 @@ export function AIStudio({
   panel: Panel;
   onSave: (next: AI) => void;
 }) {
+  const [lab, showLab] = useState(false);
   const [name, choose] = useState<ProviderName>(
     panel === "Codex" && !ai.private_only ? "codex" : ai.active,
   );
@@ -197,6 +199,7 @@ export function AIStudio({
       control.current = null;
     }
   }
+  if (lab) return <Lab ai={ai} close={() => showLab(false)} />;
   return (
     <section className="studio">
       <div className="providerTabs" aria-label="Model provider">
@@ -282,6 +285,9 @@ export function AIStudio({
             )}
             {offline && (
               <div className="privateInfo">
+                <button type="button" disabled={!ready} onClick={() => showLab(true)}>
+                  Inference lab
+                </button>
                 <strong>
                   <ShieldCheck />
                   {ai.runtime_configured ? "Runtime path configured" : "Runtime setup required"}

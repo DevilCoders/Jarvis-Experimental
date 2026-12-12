@@ -106,6 +106,14 @@ try {
   await page.waitForFunction(() => document.querySelectorAll(".bench input:checked").length === 1);
   await close();
   await open("AI providers");
+  await click("Inference lab");
+  await fill("Compare with", "variant-2");
+  await panel.getByLabel("Request sampling options").check();
+  await shot("lab");
+  await click("Benchmark 2 requests");
+  await panel.getByText("2 of 2 complete").waitFor();
+  assert.equal(await panel.getByText(/options confirmed/).count(), 2);
+  await click("Back to private runtime");
   await fill("AI prompt", "ship");
   await click("Send to Private runtime");
   await panel
@@ -147,6 +155,7 @@ try {
   console.log("PASS Monaco project, diff, checkpoint, restoration and sandbox preview");
   await open("Mission control");
   await fill("Mission objective", "Check a sample function");
+  await shot("missions");
   await click("Start 5 requests · private");
   await panel.getByText("Engineering · done").first().waitFor();
   assert.equal(await panel.locator("details").count(), 5);
