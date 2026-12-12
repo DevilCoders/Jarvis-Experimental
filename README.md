@@ -4,9 +4,11 @@ A fullscreen local desktop assistant. The rule engine responds to phrases you re
 
 ![J.A.R.V.I.S. speaking with the live waveform](docs/screenshots/Jarvis-speaking.png)
 
-[Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Daily briefings](docs/screenshots/Jarvis-automation.png) · [Development log](docs/PROGRESS.md)
+[Globe in motion](#explore-the-globe) · [Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Daily briefings](docs/screenshots/Jarvis-automation.png) · [Development log](docs/PROGRESS.md)
 
 ## Downloads
+
+[Linux x64 archive](https://github.com/DevilCoders/Jarvis-Experimental/releases/latest/download/Jarvis-linux-x64.tar.gz) · [Windows x64 installer](https://github.com/DevilCoders/Jarvis-Experimental/releases/latest/download/Jarvis-Setup-x64.exe) · [Windows x64 portable ZIP](https://github.com/DevilCoders/Jarvis-Experimental/releases/latest/download/Jarvis-windows-x64.zip) · [SHA-256 checksums](https://github.com/DevilCoders/Jarvis-Experimental/releases/latest/download/SHA256SUMS)
 
 Linux x64 is the primary target. Windows x64 is also supported. Both builds include the Python service, English speech model, and voice engine. No separate Python or Node installation is needed to run a packaged build.
 
@@ -67,6 +69,8 @@ With the application closed, run `npm.cmd run package` to build the ZIP and inst
 The waveform uses microphone and playback samples, with RMS amplitude and spectrum data from Web Audio. It settles to a flat line in silence. The audio layer uses the display animation clock.
 
 ## Explore the globe
+
+![Screen recording of the Three.js Earth with pulsing red city markers and routes](docs/screenshots/Jarvis-globe.webp)
 
 Three.js renders a rotating, tilting Earth using a local Natural Earth map. Without WebGL2 the app uses a software Canvas projection. Pulsing red markers show 41 approximate city centres. The animated connections are illustrative and do not represent live locations or actual traffic. Hover a marker for its name and coordinates.
 
