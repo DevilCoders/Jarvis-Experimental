@@ -43,6 +43,7 @@ import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
 import { Builder } from "./panels/Builder";
 import { Missions } from "./panels/Missions";
+import { usePipelines } from "./panels/Pipelines";
 import { useMissions } from "./services/missions";
 import { archive } from "./services/vault";
 import { Hologram, Reactor } from "./visuals/Hologram";
@@ -270,6 +271,7 @@ function App() {
   const session = memory.current;
   const current = turns[0];
   const config = boot?.config;
+  const activity = usePipelines(config, metrics, state !== "OFFLINE" && !sleeping);
   const busy = ["PROCESSING", "EXECUTING", "RESPONDING"].includes(state);
   function transition(next: State) {
     if (next === bus.state) return;
@@ -795,6 +797,12 @@ function App() {
           )}
           {panel === "Logs" && (
             <>
+              <p>Automation history</p>
+              {activity.map((e, i) => (
+                <div className="log" key={i}>
+                  {e}
+                </div>
+              ))}
               <p>Session events · local rule engine</p>
               {logs.map((l, i) => (
                 <div className="log" key={i}>

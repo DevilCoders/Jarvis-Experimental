@@ -1,3 +1,4 @@
+import { Pipelines } from "./Pipelines";
 import { useState } from "react";
 import {
   ArrowDown,
@@ -30,10 +31,12 @@ function repeatLabel(selected: number[]) {
 }
 
 export function Workflows({ config, save, run, schedule }: Props) {
+  const [visual, toggle] = useState(false);
   const [edit, setEdit] = useState<Briefing>();
   const [deleting, confirm] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  if (visual) return <Pipelines config={config} save={save} back={() => toggle(false)} />;
   const rules = config.rules.filter((r) => !r.action || r.action === "get_system_info");
   const choices = rules.filter((r) => r.enabled);
   const morning = ["date", "time", "system_status"];
@@ -254,6 +257,7 @@ export function Workflows({ config, save, run, schedule }: Props) {
       ) : (
         <>
           <div className="tools">
+            <button onClick={() => toggle(true)}>Visual automation</button>
             {canSuggest && (
               <button disabled={pending} onClick={() => create(true)}>
                 <Sunrise /> Morning template

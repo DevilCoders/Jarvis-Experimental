@@ -152,6 +152,22 @@ try {
   assert.equal(await panel.locator("details").count(), 5);
   await close();
   console.log("PASS multi-stage private mission");
+  await open("Custom Workflows");
+  await click("Morning template");
+  await click("Save workflow");
+  await click("Visual automation");
+  await click("Add node");
+  await click("Add node");
+  await panel.getByLabel("Parallel with previous").check();
+  await click("Simulate");
+  await panel.getByText(/Simulation complete/).waitFor();
+  await click("Run automation");
+  await panel.getByText(/· Completed/).waitFor();
+  await click("Save automation");
+  await panel.getByText("Saved automation", { exact: true }).waitFor();
+  await shot("pipeline");
+  await close();
+  console.log("PASS visual workflow, simulation and parallel execution");
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

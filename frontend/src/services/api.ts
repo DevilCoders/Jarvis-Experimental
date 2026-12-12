@@ -33,7 +33,29 @@ export type Briefing = {
   days: number[];
   schedule_paused: boolean;
 };
-export type Config = { rules: Rule[]; settings: Settings; workflows: Briefing[] };
+export type FlowNode = {
+  workflow: string;
+  repeat: number;
+  retries: number;
+  parallel: boolean;
+  approval: boolean;
+  condition: "always" | "cpu" | "ram";
+  threshold: number;
+};
+export type Pipeline = {
+  id: string;
+  name: string;
+  nodes: FlowNode[];
+  trigger: "manual" | "cpu" | "ram" | "startup";
+  threshold: number;
+  enabled: boolean;
+};
+export type Config = {
+  pipelines: Pipeline[];
+  rules: Rule[];
+  settings: Settings;
+  workflows: Briefing[];
+};
 export type Metrics = {
   cpu: number;
   ram: number;

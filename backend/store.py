@@ -57,11 +57,33 @@ class Settings(BaseModel):
         return voice
 
 
+class Node(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workflow: str = Field(max_length=80)
+    repeat: int = Field(default=1, ge=1, le=5)
+    retries: int = Field(default=0, ge=0, le=2)
+    parallel: bool = False
+    approval: bool = False
+    condition: Literal["always", "cpu", "ram"] = "always"
+    threshold: int = Field(default=80, ge=1, le=100)
+
+
+class Pipeline(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=60)
+    nodes: list[Node] = Field(min_length=1, max_length=12)
+    trigger: Literal["manual", "cpu", "ram", "startup"] = "manual"
+    threshold: int = Field(default=80, ge=1, le=100)
+    enabled: bool = True
+
+
 class Database(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rules: list[Rule] = Field(max_length=1000)
     settings: Settings = Field(default_factory=Settings)
 
+    pipelines: list[Pipeline] = Field(default_factory=list, max_length=30)
     workflows: list[Workflow] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
@@ -87,6 +109,13 @@ class Database(BaseModel):
             if length > 1200:
                 raise ValueError(
                     f"Shorten the replies in '{flow.name}' to 1200 characters total"
+                )
+        if len({p.id for p in self.pipelines}) != len(self.pipelines):
+            raise ValueError("Duplicate pipeline IDs")
+        for plan in self.pipelines:
+            if any(node.workflow not in ids for node in plan.nodes):
+                raise ValueError(
+                    f"Edit pipeline '{plan.name}' first. It needs all linked workflows."
                 )
         return self
 
