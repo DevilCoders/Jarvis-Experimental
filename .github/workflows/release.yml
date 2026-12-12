@@ -47,6 +47,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           mkdir assets
           Copy-Item release/Jarvis-Setup-x64.exe,release/Jarvis-windows-x64.zip assets/
+          Copy-Item release/Jarvis-windows.pem,release/Jarvis-windows-x64.zip.sig,release/Jarvis-Setup-x64.exe.sig assets/
           Copy-Item release/SHA256SUMS assets/windows.sha256
       - name: Test Linux packaged service and create archives
         if: runner.os == 'Linux'
@@ -55,6 +56,7 @@ jobs:
           JARVIS_SERVICE="$RUNNER_TEMP/Jarvis-linux-x64/resources/service/service" CHROMIUM="$(command -v google-chrome)" python scripts/ci-check.py npm run test:ui
           mkdir assets
           cp release/Jarvis-linux-x64.tar.gz assets/
+          cp release/Jarvis-linux-x64.tar.gz.sig release/Jarvis-linux.pem assets/
           cp release/SHA256SUMS assets/linux.sha256
           git archive --prefix=Jarvis-Experimental/ --format=tar.gz -o "assets/Jarvis-Experimental-${GITHUB_REF_NAME##*/}.tar.gz" HEAD
           cp docs/screenshots/*.png assets/
@@ -86,9 +88,19 @@ jobs:
           cd assets
           sha256sum --check linux.sha256
           sha256sum --check windows.sha256
-          sha256sum *.tar.gz *.png Jarvis-Setup-x64.exe Jarvis-windows-x64.zip > SHA256SUMS
+          for platform in linux windows; do
+            cert="Jarvis-$platform.pem"
+            openssl verify -check_ss_sig -CAfile "$cert" "$cert"
+            openssl x509 -in "$cert" -noout -fingerprint -sha256
+          done
+          for file in Jarvis-linux-x64.tar.gz Jarvis-Setup-x64.exe Jarvis-windows-x64.zip; do
+            cert=Jarvis-windows.pem
+            if [[ "$file" == *.tar.gz ]]; then cert=Jarvis-linux.pem; fi
+            openssl dgst -sha256 -verify <(openssl x509 -in "$cert" -noout -pubkey) -signature "$file.sig" "$file"
+          done
+          sha256sum *.tar.gz *.png *.pem *.sig Jarvis-Setup-x64.exe Jarvis-windows-x64.zip > SHA256SUMS
           sha256sum --check SHA256SUMS
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes
           fi
-          gh release upload "$GITHUB_REF_NAME" *.tar.gz *.png *.exe *.zip SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" *.tar.gz *.png *.exe *.zip *.pem *.sig SHA256SUMS

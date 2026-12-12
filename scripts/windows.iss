@@ -14,6 +14,8 @@ UninstallDisplayIcon={app}\Jarvis.exe
 WizardStyle=modern
 OutputDir=..\release
 OutputBaseFilename=Jarvis-Setup-x64
+SignTool=jarvis
+SignedUninstaller=yes
 Compression=lzma2/fast
 SolidCompression=yes
 

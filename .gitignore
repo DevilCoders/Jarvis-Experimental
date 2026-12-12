@@ -10,3 +10,7 @@ __pycache__/
 .env
 playwright-report/
 test-results/
+*.pfx
+*.p12
+*.key
+*.pem

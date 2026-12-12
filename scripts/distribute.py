@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -37,7 +38,8 @@ def distribute(folder: Path, version: str) -> None:
             verify(
                 {name.replace("\\", "/") for name in portable.namelist()}, root, ".exe"
             )
-        artifacts = [archive, folder / "Jarvis-Setup-x64.exe"]
+        downloads = [archive, folder / "Jarvis-Setup-x64.exe"]
+        cert = folder / "Jarvis-windows.pem"
     else:
         archive = folder / "Jarvis-linux-x64.tar.gz"
         with tarfile.open(archive, "w:gz", compresslevel=5) as bundle:
@@ -47,7 +49,14 @@ def distribute(folder: Path, version: str) -> None:
             for name in ("Jarvis", "resources/service/service"):
                 if not bundle.getmember(f"{root}/{name}").mode & 0o111:
                     raise ValueError(f"Missing executable permission on {name}")
-        artifacts = [archive]
+        subprocess.run(
+            ["bash", Path(__file__).with_name("sign-linux.sh"), folder], check=True
+        )
+        downloads = [archive]
+        cert = folder / "Jarvis-linux.pem"
+    artifacts = (
+        downloads + [cert] + [path.with_name(path.name + ".sig") for path in downloads]
+    )
     lines = []
     for artifact in artifacts:
         with artifact.open("rb") as stream:
