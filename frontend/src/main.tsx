@@ -40,6 +40,8 @@ import {
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
 import { AIStudio } from "./panels/AIStudio";
+import { Knowledge } from "./panels/Knowledge";
+import { archive } from "./services/vault";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
   api,
@@ -302,6 +304,11 @@ function App() {
     idle();
   }
   async function respond(query: string, reply: Reply, seq: number) {
+    void archive(reply.method, query, reply.response).catch((e) =>
+      setTurns((prev) =>
+        prev.map((turn, i) => (i ? turn : { ...turn, notice: "Archive failed. " + String(e) })),
+      ),
+    );
     setTurns((prev) =>
       [{ ...reply, query, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 100),
     );
@@ -744,10 +751,12 @@ function App() {
             <Preferences boot={boot} bus={bus} save={save} close={() => open()} />
           )}
           {panel === "Calculator" && <Calculator />}
+          {panel === "Knowledge" && <Knowledge />}
           {panel === "Memory" && (
             <>
               <div className="tools">
                 In memory only · last 100 requests
+                <button onClick={() => open("Knowledge")}>Encrypted memory</button>
                 <button onClick={() => open("Clear")}>Clear conversation</button>
               </div>
               <History turns={turns} debug={boot.config.settings.debug} />

@@ -24,6 +24,7 @@ import {
 } from "../services/api";
 
 export type Panel =
+  | "Knowledge"
   | "AI providers"
   | "Code Generation"
   | "Debug & Analyze"

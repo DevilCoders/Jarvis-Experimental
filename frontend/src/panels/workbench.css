@@ -1,0 +1,125 @@
+.bench {
+  display: grid;
+  gap: 0.8em;
+  min-width: 0;
+  line-height: 1.35;
+  color: #c7eaf7;
+}
+.bench h3,
+.bench p {
+  margin: 0;
+}
+.bench h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.2em;
+  color: var(--cyan);
+}
+.bench form,
+.bench label,
+.bench .rows {
+  display: grid;
+  gap: 0.45em;
+  min-width: 0;
+}
+.bench button {
+  justify-content: center;
+  white-space: normal;
+  text-align: left;
+}
+.bench .bar,
+.bench label.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  align-items: center;
+}
+.bench .bar > * {
+  min-width: 0;
+}
+.bench label.file {
+  display: inline-flex;
+}
+.bench input,
+.bench textarea,
+.bench select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.bench .bar input {
+  min-width: 8em;
+}
+.bench input[type="checkbox"] {
+  width: auto;
+}
+.bench summary {
+  cursor: pointer;
+  color: var(--cyan);
+}
+.bench .duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9em;
+}
+.bench small {
+  color: #8cb7c9;
+  font-size: 0.92em;
+}
+.bench .rows {
+  max-height: 40vh;
+  overflow: auto;
+  align-content: start;
+}
+.bench .rows > button {
+  display: grid;
+  justify-content: stretch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 0.15em;
+}
+.bench strong {
+  color: #74eeff;
+}
+.bench :is(.good, button[aria-pressed="true"]) {
+  color: #61ffcf;
+  border-color: #0bb3a7;
+}
+.bench [role="alert"] {
+  color: #ff989d;
+}
+.bench pre,
+.bench .output {
+  background: #00090e;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  padding: 0.85em;
+  border: 1px solid #18506d;
+  max-height: 42vh;
+  user-select: text;
+  line-height: 1.45;
+  font: 0.87em/1.5 monospace;
+  margin: 0;
+}
+.bench .knowledge {
+  width: 100%;
+  height: auto;
+  max-height: 37vh;
+  background: radial-gradient(ellipse, #04456066, black);
+}
+.bench .tile {
+  background: #011421;
+  border: 1px solid #114558;
+  padding: 0.85em;
+  min-width: 0;
+  display: grid;
+  gap: 0.6em;
+  align-content: start;
+}
+@media (max-width: 740px) {
+  .bench .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

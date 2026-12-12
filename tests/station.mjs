@@ -1,0 +1,132 @@
+import { python, windows } from "../scripts/platform.mjs";
+import { once } from "node:events";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import assert from "node:assert/strict";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+const dir = await mkdtemp(path.join(os.tmpdir(), "jarvis-station-"));
+const service = process.env.JARVIS_SERVICE;
+const child = spawn(
+  service || python,
+  [...(service ? [] : ["-m", "backend.main"]), "--port", "0"],
+  {
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(([k]) => !/^JARVIS_|_API_KEY$/i.test(k)),
+      ),
+      JARVIS_DATA: dir,
+      JARVIS_PRIVATE_ONLY: "1",
+      JARVIS_PRIVATE_RUNTIME: python,
+      JARVIS_PRIVATE_ARGS: JSON.stringify(["-u", path.resolve("tests/runtime_fixture.py")]),
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  },
+);
+let browser;
+try {
+  let url;
+  for await (const line of createInterface({ input: child.stdout })) {
+    if (line.startsWith("READY ")) {
+      url = line.slice(6);
+      break;
+    }
+  }
+  assert(url);
+  browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM ||
+      (windows
+        ? path.join(process.env.ProgramFiles, "Google/Chrome/Application/chrome.exe")
+        : "/usr/bin/chromium"),
+    args: ["--disable-webgl"],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1500, height: 900 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.error(m.text().slice(0, 200));
+  });
+  const panel = page.getByRole("dialog");
+  const b = (name, root = panel) => root.getByRole("button", { name, exact: true }).first();
+  const click = (name) => b(name).click();
+  const open = async (name) => {
+    await b(name, page).click();
+    await panel.waitFor();
+  };
+  const close = () => click("Close panel");
+  const fill = (label, s) => panel.getByLabel(label, { exact: true }).fill(s);
+  const shot = async (name) => {
+    if (process.env.SHOTS) {
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(process.env.SHOTS, "Jarvis-" + name + ".png") });
+    }
+  };
+  await page.goto(url);
+  const memory = async () => {
+    await open("Memory");
+    await click("Encrypted memory");
+  };
+  await memory();
+  const pass = "A sample password only";
+  await fill("Vault passphrase", pass);
+  await click("Create vault");
+  await click("Add memory");
+  await fill("Title", "Release checklist");
+  await fill("Tags", "deployment");
+  await fill("Memory text", "Verify package checksums before publishing.");
+  await click("Save memory");
+  await panel.locator(".rows").getByText("Release checklist").waitFor();
+  await fill("Search memory", "ship");
+  await panel.locator(".rows").getByText("Release checklist").waitFor();
+  await fill("Search memory", "");
+  await click("Graph");
+  await shot("vault");
+  const download = page.waitForEvent("download");
+  await click("Encrypted backup");
+  const file = await download;
+  const backup = await readFile(await file.path(), "utf8");
+  assert(!backup.includes("checklist"));
+  assert(!(await readFile(path.join(dir, "jarvis.db"))).includes(Buffer.from("Release checklist")));
+  await click("Lock vault");
+  await fill("Vault passphrase", "incorrect password");
+  await click("Unlock vault");
+  await panel.getByRole("alert").waitFor();
+  await fill("Vault passphrase", pass);
+  await click("Unlock vault");
+  await panel.locator(".rows").getByText("Release checklist").waitFor();
+  await panel.getByLabel(/Recall matching/).click();
+  await page.waitForFunction(() => document.querySelectorAll(".bench input:checked").length === 1);
+  await close();
+  await open("AI providers");
+  await fill("AI prompt", "ship");
+  await click("Send to Private runtime");
+  await panel
+    .locator(".exchange")
+    .getByText(/Verify package checksums/)
+    .waitFor();
+  await close();
+  await page.reload();
+  await memory();
+  await b("Unlock vault").waitFor();
+  await close();
+  console.log(
+    "PASS encrypted memory, concept search, archive isolation, private recall and lock on reload",
+  );
+  // Additional workflows
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  if (child.exitCode === null) {
+    child.kill();
+    await once(child, "exit");
+  }
+  await rm(dir, { recursive: true, force: true });
+}

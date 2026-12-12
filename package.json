@@ -1,6 +1,6 @@
 {
   "name": "jarvis-experimental",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "main": "desktop/main.cjs",
@@ -11,6 +11,7 @@
     "test": "node scripts/python.mjs -m unittest discover -s tests -v",
     "test:ui": "node tests/ui.mjs",
     "test:ai": "node tests/providers.mjs",
+    "test:station": "node tests/station.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "test:globe": "node tests/globe.mjs",
     "test:desktop": "node tests/desktop.mjs"
