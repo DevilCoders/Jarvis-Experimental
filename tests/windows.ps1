@@ -18,6 +18,10 @@ function Invoke-Setup([string]$file, [string[]]$options) {
     if ($result.ExitCode -ne 0) { throw "$file failed with exit code $($result.ExitCode)" }
 }
 try {
+    $fingerprint = $public.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
+    foreach ($path in @($archive, $installer)) {
+        & "$PSScriptRoot\..\scripts\verify-windows.ps1" -File $path -Fingerprint $fingerprint
+    }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($archive, $root)
     Assert-JarvisSignature $installer

@@ -1,4 +1,7 @@
 $ErrorActionPreference = 'Stop'
+# A clean Windows PowerShell session may not have mounted Cert: yet.
+Import-Module Microsoft.PowerShell.Security
+$null = Get-Item -LiteralPath Cert:\CurrentUser\My
 $cert = $null
 $rsa = $null
 Push-Location (Split-Path $PSScriptRoot -Parent)

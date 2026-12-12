@@ -14,7 +14,7 @@ Linux x64 is the primary target. Windows x64 is also supported. Both builds incl
 
 ### Linux x64
 
-Use **Code → Download ZIP** on GitHub for the complete source, tests, and setup scripts. Check [Releases](https://github.com/DevilCoders/Jarvis-Experimental/releases) for packaged builds. To run the Linux x86-64 archive, download `Jarvis-linux-x64.tar.gz` and `SHA256SUMS` to the same folder and run the following commands in that folder.
+Use **Code → Download ZIP** on GitHub for the complete source, tests, and setup scripts. Download `Jarvis-linux-x64.tar.gz` and `SHA256SUMS` from the same [release](https://github.com/DevilCoders/Jarvis-Experimental/releases). [Verify the signature](#verify-a-self-signed-download) before extracting.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
@@ -31,7 +31,32 @@ Choose one option from [Releases](https://github.com/DevilCoders/Jarvis-Experime
 - **Jarvis-Setup-x64.exe** installs for the current user, adds a Start menu entry and supports removal in Windows Settings → Apps. Close any running copy before upgrading. Uninstalling preserves the profile.
 - **Jarvis-windows-x64.zip** is a portable application folder. Extract the complete ZIP first, then open `Jarvis-win32-x64\Jarvis.exe`. The app uses the same per-user profile as the installer.
 
-The builds are unsigned. Compare the SHA-256 printed by `Get-FileHash .\Jarvis-Setup-x64.exe` in PowerShell with the entry in the release's `SHA256SUMS`. For the ZIP, substitute its name. Windows may warn about an unknown publisher. If required for speech, install Microsoft's [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). Allow microphone access for desktop applications in Windows privacy settings.
+The installer, uninstaller, Jarvis.exe and the local service carry self-signed Authenticode signatures. Windows may still show an unknown publisher or SmartScreen warning. [Verify the download](#verify-a-self-signed-download) before launching. If required for speech, install Microsoft's [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). Allow microphone access for desktop applications in Windows privacy settings.
+
+## Verify a self-signed download
+
+Starting with v0.3.1, download the **package**, the matching **.sig** file and **Jarvis-linux.pem** or **Jarvis-windows.pem** from the same release. Each platform gets a new certificate per build. A self-signature verifies integrity against a particular key. It cannot establish the publisher's identity on its own. Compare the certificate's SHA-256 fingerprint with a copy you trust, ideally from a separate channel. Never add these certificates to the system trust store.
+
+**Linux** — In Bash, print the certificate fingerprint and compare it with the Linux fingerprint for this release. Stop if it differs.
+
+```bash
+openssl x509 -in Jarvis-linux.pem -noout -fingerprint -sha256
+```
+
+Verify the archive and look for `Verified OK` before extracting.
+
+```bash
+openssl dgst -sha256 -verify <(openssl x509 -in Jarvis-linux.pem -noout -pubkey) \
+  -signature Jarvis-linux-x64.tar.gz.sig Jarvis-linux-x64.tar.gz
+```
+
+**Windows** — Save [verify-windows.ps1](scripts/verify-windows.ps1) alongside the three files. In PowerShell, replace the placeholder with the Windows certificate fingerprint as 64 hex digits without colons. Substitute the ZIP filename for a portable download.
+
+```powershell
+.\verify-windows.ps1 -File .\Jarvis-Setup-x64.exe -Fingerprint '<trusted SHA-256 fingerprint>'
+```
+
+The script checks the fingerprint and the detached signature without installing the certificate. Stop if either check fails. For an additional file checksum, compare `Get-FileHash .\Jarvis-Setup-x64.exe` with `SHA256SUMS`.
 
 ## Build from source on Linux x86-64
 
@@ -50,7 +75,7 @@ For local browser development, `npm run serve` starts the compiled UI and servic
 
 ## Build from source on Windows x64
 
-Use Python 3.12 x64 on PATH as `python`, Node.js 24 and PowerShell. Install Inno Setup 6 to build the installer. Run the following in a PowerShell session that permits local scripts.
+Use Python 3.12 x64 on PATH as `python`, Node.js 24 and PowerShell. Install Inno Setup 6 and the Windows SDK Signing Tools for Desktop Apps (SignTool) to build the installer. Run the following in a PowerShell session that permits local scripts.
 
 ```powershell
 .\scripts\install.ps1
@@ -136,15 +161,15 @@ The Python suite checks matching, storage, validation, origin restrictions, WebS
 
 With `npm run serve` running in another terminal, `npm run test:globe` checks both rendering paths in a WebGL2-capable Chromium, including camera controls, a city coordinate and changes in red pixel intensity.
 
-On Linux, packaging creates an unpacked, unsigned build at `release/Jarvis-linux-x64/Jarvis` and a distributable `release/Jarvis-linux-x64.tar.gz`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
+On Linux, packaging uses OpenSSL 3 and creates an unpacked build at `release/Jarvis-linux-x64/Jarvis` and a distributable `release/Jarvis-linux-x64.tar.gz`. The detached signature covers the full archive. Keep the entire extracted folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
 
 ```bash
 JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" npm run test:ui
 JARVIS_BINARY="$PWD/release/Jarvis-linux-x64/Jarvis" npm run test:desktop
 ```
 
-Both platforms validate their archives and write `release/SHA256SUMS`. Packaging reuses the Electron archive cached during setup after checking it against the checksum manifest in the locked Electron package.
+Both platforms validate their archives and write `release/SHA256SUMS`. Packaging reuses the Electron archive cached during setup after checking it against the checksum manifest in the locked Electron package. Signing uses RSA-3072 with SHA-256. Linux streams the private key directly to OpenSSL. Windows creates a non-exportable signing key in the current user's personal store and removes it when packaging finishes. Only the public certificates and signatures ship with the packages. These builds do not use a timestamping service.
 
 The [Desktop release workflow](https://github.com/DevilCoders/Jarvis-Experimental/actions/workflows/release.yml) builds Linux and Windows x64 on code pushes to `master`, or manually via **Run workflow**. The two artifacts are available for seven days. It tests the service extracted from the Linux archive and Windows ZIP, then installs, launches and removes the Windows app. A pushed version tag such as `v0.3.0` must match `package.json`. After both jobs pass, the release job rechecks the transferred files against each platform's checksums and attaches them to a draft for publication.
 
-Automated tests use synthetic microphone input. Verify real-world acoustics and device permissions on your computer. The packages are unsigned. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.
+Automated tests use synthetic microphone input. Verify real-world acoustics and device permissions on your computer. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.
