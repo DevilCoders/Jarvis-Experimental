@@ -3,6 +3,8 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
 const fs = require("node:fs");
+const { randomBytes } = require("node:crypto");
+const sessionKey = randomBytes(32).toString("hex");
 let backend,
   win,
   quitting = false;
@@ -26,6 +28,12 @@ function open(origin) {
     },
   });
   const trusted = (frame) => frame === win.webContents.mainFrame && frame.url === origin + "/";
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
+    if (details.webContentsId === win.webContents.id && details.url.startsWith(origin + "/api/")) {
+      details.requestHeaders["X-Jarvis-Session"] = sessionKey;
+    }
+    done({ requestHeaders: details.requestHeaders });
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   for (const [name, fn] of Object.entries({
@@ -108,7 +116,11 @@ app.whenReady().then(() => {
   backend = spawn(exe, [...(app.isPackaged ? [] : ["-m", "backend.main"]), "--port", "0"], {
     cwd: root,
     windowsHide: true,
-    env: { ...process.env, JARVIS_DATA: path.join(app.getPath("userData"), "config") },
+    env: {
+      ...process.env,
+      JARVIS_SESSION: sessionKey,
+      JARVIS_DATA: path.join(app.getPath("userData"), "config"),
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   backend.on("error", (e) => fail(e.message));

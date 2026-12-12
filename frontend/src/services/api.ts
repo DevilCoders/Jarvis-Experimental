@@ -38,7 +38,18 @@ export type Metrics = {
   vram: number | null;
   temp: number | null;
 };
+export type ProviderName = "codex" | "claude" | "ollama" | "custom" | "private";
+export type Profile = { model: string; endpoint: string; protocol: "chat" | "simple" };
+export type AI = {
+  private_only: boolean;
+  runtime_configured: boolean;
+  active: ProviderName;
+  routing: "off" | "typed" | "voice";
+  profiles: Record<ProviderName, Profile>;
+  credentials: Record<ProviderName, "none" | "environment" | "session">;
+};
 export type Boot = {
+  ai: AI;
   config: Config;
   actions: string[];
   languages: string[];
@@ -46,6 +57,7 @@ export type Boot = {
   metrics: Metrics;
 };
 export type Reply = {
+  notice?: string;
   response: string;
   action: string | null;
   match: string | null;

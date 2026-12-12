@@ -1,11 +1,15 @@
 import argparse
+import asyncio
 import logging
 import os
+import secrets
 import socket
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
+import httpx
 import uvicorn
 from fastapi import (
     FastAPI,
@@ -16,10 +20,15 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .providers.base import AssistantProvider
+from .providers.custom_api import Provider, ProviderError, installed_models
+from .providers.hub import AIHub, Ask, Selection
 from .providers.rule_based import RuleBasedProvider, normalize
 from .speech.audio import VOICES, Recognizer, Synthesizer, languages
 from .store import Database, Store
@@ -33,8 +42,21 @@ class Message(BaseModel):
     text: str = Field(min_length=1, max_length=1600)
 
 
-def create_app(folder: Path, origin: str, provider: AssistantProvider | None = None):
+class Query(Message):
+    source: Literal["local", "typed", "voice"] = "local"
+    provider: Provider | None = None
+
+
+def create_app(
+    folder: Path,
+    origin: str,
+    provider: AssistantProvider | None = None,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+):
     store = Store(folder / "jarvis.db")
+    hub = AIHub(store.path, transport)
+    token = os.environ.get("JARVIS_SESSION")
     engine = provider or RuleBasedProvider()
     recognizer = Recognizer()
 
@@ -46,10 +68,28 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
             log.exception("Speech synthesis unavailable")
             app.state.synth = None
         print(f"READY {origin}", flush=True)
-        yield
+        try:
+            yield
+        finally:
+            await hub.private.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     host = origin.split("://")[1]
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/api/ai/"):
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "detail": "Invalid provider settings or input. Check the URL, model, key and message length."
+                },
+            )
+        return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(ProviderError)
+    async def provider_error(request: Request, exc: ProviderError):
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
@@ -57,11 +97,17 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
         if h.get("host") != host or h.get("origin", origin) != origin:
             return Response(status_code=403)
         if request.url.path.startswith("/api/"):
-            if h.get("x-jarvis") != "1":
+            if h.get("x-jarvis") != "1" or (
+                token
+                and not secrets.compare_digest(
+                    h.get("x-jarvis-session", "").encode(), token.encode()
+                )
+            ):
                 return Response(status_code=403)
             if request.method in {"POST", "PUT"} and "content-length" not in h:
                 return Response(status_code=411)
-            if int(h.get("content-length", 0)) > 4_000_000:
+            limit = 300_000 if request.url.path.startswith("/api/ai/") else 4_000_000
+            if int(h.get("content-length", 0)) > limit:
                 return Response(status_code=413)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
@@ -76,6 +122,7 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
     def init():
         return {
             "config": store.load(),
+            "ai": hub.public(),
             "actions": ACTIONS,
             "languages": languages(),
             "voices": VOICES,
@@ -89,8 +136,46 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
         store.save(config)
         return config
 
+    @app.post("/api/ai/settings")
+    async def configure(selection: Selection):
+        result = hub.save(selection)
+        await hub.private.close()
+        return result
+
+    @app.get("/api/ai/models")
+    async def models():
+        if hub.config.active == "private":
+            raise ProviderError(
+                "Ollama discovery is disabled while private mode is active."
+            )
+        return await installed_models(transport)
+
+    async def infer(request: Request, message: Ask):
+        # FastAPI has already consumed the complete JSON request body. Wait for
+        # disconnect concurrently so Stop also cancels a blocked runtime read.
+        async def disconnected():
+            while (await request.receive())["type"] != "http.disconnect":
+                pass
+
+        task = asyncio.create_task(hub.ask(message))
+        monitor = asyncio.create_task(disconnected())
+        try:
+            await asyncio.wait({task, monitor}, return_when=asyncio.FIRST_COMPLETED)
+            if monitor.done():
+                raise HTTPException(499, "Request cancelled.")
+            return await task
+        finally:
+            task.cancel()
+            monitor.cancel()
+            await asyncio.gather(task, monitor, return_exceptions=True)
+
+    @app.post("/api/ai/ask")
+    async def ask(request: Request, message: Ask):
+        return await infer(request, message)
+
     @app.post("/api/query")
-    async def query(message: Message):
+    async def query(message: Query, request: Request):
+        selection = hub.config
         config = store.load()
         context = {
             "rules": config.rules,
@@ -102,6 +187,23 @@ def create_app(folder: Path, origin: str, provider: AssistantProvider | None = N
             if command == flow.trigger:
                 return flow.brief(config.rules, context["variables"])
         answer = await engine.generate_response(message.text, context)
+        route = hub.config.routing
+        if (
+            answer["method"] == "fallback"
+            and answer["action"] is None
+            and hub.config is selection
+            and message.provider == selection.active
+            and (
+                (message.source == "typed" and route != "off")
+                or (message.source == "voice" and route == "voice")
+            )
+        ):
+            try:
+                return await infer(
+                    request, Ask(provider=hub.config.active, text=message.text)
+                )
+            except ProviderError as exc:
+                return {**answer, "notice": str(exc)}
         if answer["action"] is not None and answer["action"] not in ACTIONS:
             raise HTTPException(422, "Unknown action")
         log.info(
@@ -173,7 +275,9 @@ def main():
         sock.bind(("127.0.0.1", args.port))
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
         server = uvicorn.Server(
-            uvicorn.Config(create_app(data, origin), access_log=False)
+            uvicorn.Config(
+                create_app(data, origin), access_log=False, timeout_graceful_shutdown=3
+            )
         )
         server.run(sockets=[sock])
 

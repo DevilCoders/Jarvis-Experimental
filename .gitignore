@@ -14,3 +14,13 @@ test-results/
 *.p12
 *.key
 *.pem
+.env.*
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+weights/
+models/

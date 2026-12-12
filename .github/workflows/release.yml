@@ -53,7 +53,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           tar -C "$RUNNER_TEMP" -xzf release/Jarvis-linux-x64.tar.gz
-          JARVIS_SERVICE="$RUNNER_TEMP/Jarvis-linux-x64/resources/service/service" CHROMIUM="$(command -v google-chrome)" python scripts/ci-check.py npm run test:ui
+          export JARVIS_SERVICE="$RUNNER_TEMP/Jarvis-linux-x64/resources/service/service"
+          export CHROMIUM="$(command -v google-chrome)"
+          python scripts/ci-check.py npm run test:ui
+          python scripts/ci-check.py npm run test:ai
           mkdir assets
           cp release/Jarvis-linux-x64.tar.gz assets/
           cp release/Jarvis-linux-x64.tar.gz.sig release/Jarvis-linux.pem assets/

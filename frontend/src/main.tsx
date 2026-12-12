@@ -30,6 +30,7 @@ import {
   ScanSearch,
   Search,
   SendHorizontal,
+  Sparkles,
   Settings,
   Square,
   Workflow,
@@ -38,9 +39,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
+import { AIStudio } from "./panels/AIStudio";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
   api,
+  request,
   telemetry,
   type Boot,
   type Config,
@@ -68,9 +71,10 @@ import "./style.css";
 
 const capabilities: [LucideIcon, string, Panel?][] = [
   [Bot, "Assistant", "Chat"],
-  [CodeXml, "Code Generation"],
+  [Sparkles, "AI providers", "AI providers"],
+  [CodeXml, "Code Generation", "Code Generation"],
   [Hammer, "Build & Compile"],
-  [ScanSearch, "Debug & Analyze"],
+  [ScanSearch, "Debug & Analyze", "Debug & Analyze"],
   [MonitorCog, "System Control", "System Control"],
   [Files, "File Management"],
   [Search, "Web Search"],
@@ -89,7 +93,7 @@ const commands: [LucideIcon, string, string][] = [
   [ListChecks, "Show commands", "show registered commands"],
 ];
 const tabs = ["Chat", "Codex", "Builder", "Terminal", "Browser", "Memory", "Queries", "Logs"];
-const unavailable = "Unavailable · requires a future provider or additional permissions";
+const unavailable = "Unavailable · this action is not implemented";
 const pad = (n: number) => String(n).padStart(2, "0");
 function Clock({ uptime = false }) {
   const [date, set] = useState(new Date());
@@ -253,6 +257,7 @@ function App() {
   const [error, setError] = useState(""),
     [sleeping, sleep] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const pendingRequest = useRef<AbortController | null>(null);
   const memory = useRef({ asleep: false, seq: 0, connected: false, asked: false });
   const session = memory.current;
   const current = turns[0];
@@ -292,6 +297,7 @@ function App() {
   }
   function cancel() {
     session.seq++;
+    pendingRequest.current?.abort();
     bus.stop();
     idle();
   }
@@ -300,10 +306,15 @@ function App() {
       [{ ...reply, query, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 100),
     );
     transition("RESPONDING");
-    if (reply.action !== "stop") await bus.speak(reply.response);
+    if (reply.action !== "stop")
+      await bus.speak(
+        reply.response.length > 1500
+          ? reply.response.slice(0, 1450) + "… Read the full response in Memory."
+          : reply.response,
+      );
     if (seq === session.seq) idle();
   }
-  async function submit(raw: string, voice = false) {
+  async function submit(raw: string, voice = false, localOnly = false) {
     const query = raw.trim();
     const phrase = query
       .toLowerCase()
@@ -324,11 +335,17 @@ function App() {
       }
     }
     const seq = ++session.seq;
+    pendingRequest.current?.abort();
+    const control = (pendingRequest.current = new AbortController());
     bus.stop();
     setError("");
     transition("PROCESSING");
     try {
-      const reply = await api<Reply>("query", { text: query });
+      const source =
+        localOnly || panel || boot?.ai.routing === "off" ? "local" : voice ? "voice" : "typed";
+      const reply: Reply = await (
+        await request("query", { text: query, source, provider: boot?.ai.active }, control.signal)
+      ).json();
       if (seq !== session.seq) return;
       const action = reply.action;
       if (action) {
@@ -432,6 +449,7 @@ function App() {
       setMetrics,
       () => {
         session.connected = false;
+        pendingRequest.current?.abort();
         session.seq++;
         bus.stop();
         transition("OFFLINE");
@@ -443,6 +461,7 @@ function App() {
     window.addEventListener("keydown", keyboard);
     return () => {
       off();
+      pendingRequest.current?.abort();
       bus.destroy();
       window.removeEventListener("keydown", keyboard);
     };
@@ -461,11 +480,16 @@ function App() {
               : (current?.response ?? "How can I help you, Master?");
   const subtitle = sleeping
     ? "Say “Jarvis, wake up” to resume"
-    : config?.settings.mode === "wake"
-      ? "Begin your request with “Jarvis”"
-      : mic
-        ? "Speak naturally or type your request…"
-        : "Type a request or enable voice input";
+    : boot?.ai.routing && boot.ai.routing !== "off"
+      ? "Queries first · " +
+        boot.ai.active.toUpperCase() +
+        " for unmatched " +
+        (boot.ai.routing === "voice" ? "text and voice" : "text")
+      : config?.settings.mode === "wake"
+        ? "Begin your request with “Jarvis”"
+        : mic
+          ? "Speak naturally or type your request…"
+          : "Type a request or enable voice input";
   return (
     <div className="shell" data-state={state}>
       <Header state={state} online={!!boot && state !== "OFFLINE"} />
@@ -527,7 +551,9 @@ function App() {
             <span className="edge bottom" />
             <nav>
               {tabs.map((tab) => {
-                const enabled = ["Chat", "Browser", "Memory", "Queries", "Logs"].includes(tab);
+                const enabled =
+                  ["Chat", "Codex", "Browser", "Memory", "Queries", "Logs"].includes(tab) &&
+                  !(tab === "Codex" && boot?.ai.private_only);
                 return (
                   <button
                     key={tab}
@@ -551,12 +577,17 @@ function App() {
                 </div>
               )}
               <div>
-                <b>J.A.R.V.I.S.</b>
+                <b>
+                  {current && current.method in (boot?.ai.profiles ?? {})
+                    ? current.method.toUpperCase()
+                    : "J.A.R.V.I.S."}
+                </b>
                 <ChevronRight />
                 {state === "ERROR"
                   ? error
                   : (current?.response ?? "I'm ready. Tell me what you need.")}
               </div>
+              {current?.notice && <small className="aiError">{current.notice}</small>}
               {current && config?.settings.debug && (
                 <small>
                   {current.match ?? "unregistered"} · {current.method} · score {current.score} ·{" "}
@@ -596,8 +627,12 @@ function App() {
                 >
                   {mic ? <Mic /> : <MicOff />}
                 </button>
-                {state === "SPEAKING" && !text ? (
-                  <button type="button" aria-label="Stop talking" onClick={cancel}>
+                {(state === "SPEAKING" || busy) && !text ? (
+                  <button
+                    type="button"
+                    aria-label={state === "SPEAKING" ? "Stop talking" : "Cancel request"}
+                    onClick={cancel}
+                  >
                     <Square />
                   </button>
                 ) : (
@@ -655,7 +690,11 @@ function App() {
           </HudPanel>
           <HudPanel title="Quick commands" icon={Zap} variant="quick">
             {commands.map(([Icon, label, q]) => (
-              <button key={label} disabled={!session.connected} onClick={() => void submit(q)}>
+              <button
+                key={label}
+                disabled={!session.connected}
+                onClick={() => void submit(q, false, true)}
+              >
                 <Icon />
                 {label}
               </button>
@@ -677,6 +716,18 @@ function App() {
           }
           close={() => open()}
         >
+          {["AI providers", "Codex", "Code Generation", "Debug & Analyze"].includes(panel) && (
+            <AIStudio
+              key={panel}
+              ai={boot.ai}
+              panel={panel}
+              onSave={(ai) => {
+                write("");
+                cancel();
+                setBoot((prev) => prev && { ...prev, ai });
+              }}
+            />
+          )}
           {(panel === "Automation" || panel === "Custom Workflows") && (
             <Workflows
               config={boot.config}
@@ -684,7 +735,7 @@ function App() {
               schedule={panel === "Automation"}
               run={(name) => {
                 open();
-                void submit("run " + name);
+                void submit("run " + name, false, true);
               }}
             />
           )}
@@ -717,8 +768,8 @@ function App() {
               {metricLines(metrics)}
               <p>{metrics.available} GB available memory</p>
               <p>
-                {boot.config.rules.filter((r) => r.enabled).length} enabled queries · Local rule
-                engine
+                {boot.config.rules.filter((r) => r.enabled).length} enabled queries · Local rules
+                first · AI {boot.ai.routing === "off" ? "manual only" : boot.ai.active}
               </p>
               <small>N/A indicates no supported sensor on this host.</small>
             </div>

@@ -1,0 +1,205 @@
+.dialog:has(.studio) {
+  width: min(970px, 96vw);
+  max-height: 93dvh;
+}
+.studio .providerTabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.42em;
+  margin-bottom: 1.15em;
+}
+.studio .providerTabs button {
+  padding: 0.68em 0.4em;
+  font-weight: 600;
+}
+.studio .providerTabs i {
+  width: 0.44em;
+  height: 0.44em;
+  border-radius: 50%;
+  background: #1affb5;
+  box-shadow: 0 0 7px #00f9ac;
+}
+.studio button[aria-pressed="true"] {
+  border-color: #25dfff;
+  color: white;
+  background: linear-gradient(180deg, #032431, #014864);
+  box-shadow: inset 0 -2px #24f2ff;
+}
+.studioGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.4fr);
+  gap: 1.4em;
+}
+.connect {
+  min-width: 0;
+}
+.connect h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.26em;
+  font-weight: 600;
+  margin: 0 0 0.1em;
+  color: var(--cyan);
+}
+.connect fieldset {
+  border: 0;
+  padding: 0;
+  margin: 1.05em 0 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.7em;
+}
+.connect fieldset label {
+  display: grid;
+  gap: 0.26em;
+  font-weight: 600;
+  min-width: 0;
+}
+.connect fieldset :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  font-size: 0.95em;
+  font-weight: 500;
+  min-width: 0;
+}
+.connect fieldset .forget {
+  display: flex;
+  gap: 0.4em;
+  font-size: 0.88em;
+}
+.connect fieldset button.primary {
+  margin: 0;
+  width: 100%;
+  padding: 0.65em;
+}
+.studio button:disabled {
+  opacity: 0.55;
+}
+.privateInfo {
+  display: grid;
+  gap: 0.5em;
+  padding: 0.75em;
+  border: 1px solid #087c78;
+  background: linear-gradient(110deg, #012629, #00151c);
+  font-size: 0.95em;
+}
+.privateInfo strong {
+  color: #58ffd3;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.aiChat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 26em;
+  border-left: 1px solid #10506a;
+  padding-left: 1.35em;
+}
+.aiModes {
+  display: flex;
+  gap: 0.5em;
+}
+.aiModes button:last-child {
+  margin-left: auto;
+}
+.aiOutput {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 11em;
+  overflow: auto;
+  min-height: 11em;
+  max-height: 45vh;
+  margin: 0.8em 0 0.5em;
+  background: radial-gradient(ellipse at 50% 20%, #032231a6, #000911);
+  border: 1px solid #15394a;
+}
+.aiIntro {
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+  text-align: center;
+  padding: 1.15em;
+  max-width: 26em;
+  margin: auto;
+  color: #b4d7e7;
+}
+.aiIntro strong {
+  font-weight: 600;
+  color: #89faff;
+  font-size: 1.28em;
+}
+.studio .aiIntro svg {
+  width: 2em;
+  height: 2em;
+}
+.aiFeedback {
+  font-size: 0.9em;
+  color: #8ce4fc;
+  min-height: 1.6em;
+  margin-bottom: 0.3em;
+}
+.aiError,
+.aiFeedback [role="alert"] {
+  color: #ff9797;
+}
+.aiChat textarea {
+  width: 100%;
+  min-height: 5.5em;
+  resize: vertical;
+  max-height: 35vh;
+  line-height: 1.4;
+  display: block;
+}
+.aiChat .tools {
+  margin: 0.8em 0 0;
+}
+.exchange {
+  margin: 0 1em;
+  padding: 0.85em 0;
+  border-top: 1px solid #103445;
+}
+.exchange:first-child {
+  border: none;
+}
+.exchange b {
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  margin-bottom: 0.4em;
+}
+.studio .exchange button {
+  float: right;
+  padding: 0.25em 0.5em;
+  margin: 0 0 0.35em 0.6em;
+}
+.preserve {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font:
+    0.94em/1.53 "Exo 2",
+    sans-serif;
+  user-select: text;
+}
+@media (max-width: 760px) {
+  .studioGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .providerTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aiChat {
+    border-left: 0;
+    border-top: 1px solid #10506a;
+    padding: 1em 0 0;
+  }
+  .studio .aiModes button {
+    padding-inline: 0.4em;
+  }
+  .studio .tools {
+    flex-wrap: wrap;
+  }
+}

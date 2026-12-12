@@ -24,6 +24,10 @@ import {
 } from "../services/api";
 
 export type Panel =
+  | "AI providers"
+  | "Code Generation"
+  | "Debug & Analyze"
+  | "Codex"
   | "Custom Workflows"
   | "Automation"
   | "Queries"
@@ -608,7 +612,8 @@ export function History({ turns, debug }: { turns: Turn[]; debug: boolean }) {
                 {t.time} {debug && [t.match, t.method, t.score, t.action].join(" · ")}
               </small>
               <strong>{t.query}</strong>
-              <p>{t.response}</p>
+              <p className="preserve">{t.response}</p>
+              {t.notice && <small>{t.notice}</small>}
             </div>
           ))}
     </div>

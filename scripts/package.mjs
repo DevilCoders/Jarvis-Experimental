@@ -1,17 +1,22 @@
 import { python, windows } from "./platform.mjs";
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 if (!["linux", "win32"].includes(process.platform) || process.arch !== "x64") {
   throw Error("Supported package targets are Linux x64 and Windows x64.");
 }
-const stage = ".cache/bundle";
+const stage = mkdtempSync(".cache/bundle-");
+// Only distribute files extracted from the pinned speech archive for this build.
+const speech = mkdtempSync(".cache/speech-");
+execFileSync(python, ["scripts/model.py", "--destination", speech], { stdio: "inherit" });
 const meta = JSON.parse(readFileSync("package.json"));
 const version = JSON.parse(readFileSync("node_modules/electron/package.json")).version;
-mkdirSync(stage, { recursive: true });
-cpSync("desktop", stage + "/desktop", { recursive: true });
+mkdirSync(stage + "/desktop");
+for (const name of ["main.cjs", "preload.cjs"]) {
+  copyFileSync("desktop/" + name, stage + "/desktop/" + name);
+}
 writeFileSync(
   stage + "/package.json",
   JSON.stringify({ name: meta.name, version: meta.version, main: meta.main }),
@@ -43,7 +48,7 @@ execFileSync(
     "--add-data",
     resolve("backend/defaults.json") + ":backend",
     "--add-data",
-    resolve(".cache/assets") + ":.cache/assets",
+    resolve(speech, "assets/model-en-us") + ":.cache/assets/model-en-us",
     "--name",
     "service",
     "scripts/entry.py",

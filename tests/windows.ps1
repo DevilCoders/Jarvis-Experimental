@@ -32,6 +32,8 @@ try {
     $env:CHROMIUM = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
     npm.cmd run test:ui
     if ($LASTEXITCODE) { throw 'Portable UI and service test failed' }
+    npm.cmd run test:ai
+    if ($LASTEXITCODE) { throw 'Packaged AI provider test failed' }
 
     Invoke-Setup $installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"")
     $env:JARVIS_BINARY = Join-Path $target 'Jarvis.exe'

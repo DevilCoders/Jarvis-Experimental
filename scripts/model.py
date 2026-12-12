@@ -1,5 +1,6 @@
 """Install the English speech recognizer from Alpha Cephei's Maven artifact."""
 
+import argparse
 import hashlib
 import time
 import urllib.error
@@ -34,7 +35,7 @@ def download() -> bytes:
     raise RuntimeError("No speech model repository configured")
 
 
-def install(cache: Path):
+def install(cache: Path, destination: Path | None = None):
     cache.mkdir(exist_ok=True)
     archive = cache / "model.aar"
     payload = archive.read_bytes() if archive.exists() else download()
@@ -45,9 +46,13 @@ def install(cache: Path):
     with ZipFile(archive) as source:
         for name in source.namelist():
             if name.startswith("assets/model-en-us/"):
-                source.extract(name, cache)
+                source.extract(name, destination or cache)
     print("English speech model verified")
 
 
 if __name__ == "__main__":
-    install(Path(__file__).resolve().parents[1] / ".cache")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--destination", type=Path)
+    install(
+        Path(__file__).resolve().parents[1] / ".cache", parser.parse_args().destination
+    )
