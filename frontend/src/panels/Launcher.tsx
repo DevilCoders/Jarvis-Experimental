@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Command } from "lucide-react";
 import type { Panel } from "./Tools";
 const options: [Panel, string][] = [
+  ["Deployments", "Workers and batches"],
   ["Alerts", "Resource warnings"],
   ["Task board", "Project deadlines and notes"],
   ["Missions", "Multi-role AI jobs"],

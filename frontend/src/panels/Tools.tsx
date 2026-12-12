@@ -31,6 +31,7 @@ export type Panel =
   | "Find tools"
   | "Task board"
   | "Alerts"
+  | "Deployments"
   | "Plugins"
   | "Knowledge"
   | "Builder"

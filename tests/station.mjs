@@ -1,8 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { python, windows } from "../scripts/platform.mjs";
 import { once } from "node:events";
 import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -22,32 +23,58 @@ assert.equal(tick(87)[0].recovery, true);
 
 const dir = await mkdtemp(path.join(os.tmpdir(), "jarvis-station-"));
 const service = process.env.JARVIS_SERVICE;
-const child = spawn(
-  service || python,
-  [...(service ? [] : ["-m", "backend.main"]), "--port", "0"],
-  {
-    env: {
-      ...Object.fromEntries(
-        Object.entries(process.env).filter(([k]) => !/^JARVIS_|_API_KEY$/i.test(k)),
-      ),
-      JARVIS_DATA: dir,
-      JARVIS_PRIVATE_ONLY: "1",
-      JARVIS_PRIVATE_RUNTIME: python,
-      JARVIS_PRIVATE_ARGS: JSON.stringify(["-u", path.resolve("tests/runtime_fixture.py")]),
+const keyfile = path.join(dir, "example.key"),
+  pack = path.join(dir, "plugin.json");
+const fingerprint = execFileSync(process.execPath, ["scripts/sign-plugin.mjs", "keygen", keyfile], {
+  encoding: "utf8",
+})
+  .trim()
+  .split(" ")[1];
+const children = [];
+async function launch(env, worker = false) {
+  const child = spawn(
+    service || python,
+    [...(service ? [] : ["-m", "backend.main"]), ...(worker ? ["--worker"] : []), "--port", "0"],
+    {
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([k]) => !/^JARVIS_|_API_KEY$/i.test(k)),
+        ),
+        ...env,
+      },
+      stdio: ["ignore", "pipe", "inherit"],
     },
-    stdio: ["ignore", "pipe", "inherit"],
-  },
-);
+  );
+  children.push(child);
+  for await (const line of createInterface({ input: child.stdout })) {
+    if (line.startsWith("READY ")) return line.slice(6);
+  }
+  throw Error("Could not start service.");
+}
 let browser;
 try {
-  let url;
-  for await (const line of createInterface({ input: child.stdout })) {
-    if (line.startsWith("READY ")) {
-      url = line.slice(6);
-      break;
-    }
+  const nodes = {},
+    tokens = {};
+  for (const name of ["EAST", "WEST"]) {
+    const token = randomBytes(32).toString("hex");
+    tokens["JARVIS_WORKER_" + name + "_TOKEN"] = token;
+    nodes[name] = await launch(
+      {
+        JARVIS_WORKER_TOKEN: token,
+        JARVIS_WORKER_DATA: path.join(dir, name),
+        JARVIS_WORKER_PUBLISHERS: fingerprint,
+      },
+      true,
+    );
   }
-  assert(url);
+  const url = await launch({
+    JARVIS_DATA: dir,
+    JARVIS_PRIVATE_ONLY: "1",
+    JARVIS_PRIVATE_RUNTIME: python,
+    JARVIS_PRIVATE_ARGS: JSON.stringify(["-u", path.resolve("tests/runtime_fixture.py")]),
+    JARVIS_WORKERS: JSON.stringify(nodes),
+    ...tokens,
+  });
   browser = await chromium.launch({
     executablePath:
       process.env.CHROMIUM ||
@@ -220,9 +247,6 @@ try {
   await panel.getByLabel("Filter processes").waitFor();
   await shot("infrastructure");
   await close();
-  const keyfile = path.join(dir, "example.key"),
-    pack = path.join(dir, "plugin.json");
-  execFileSync(process.execPath, ["scripts/sign-plugin.mjs", "keygen", keyfile]);
   execFileSync(process.execPath, [
     "scripts/sign-plugin.mjs",
     "sign",
@@ -279,13 +303,62 @@ try {
   await click("Snooze one hour");
   await click("Resume now");
   await close();
-  // Additional workflows
+  await open("System Control");
+  await click("Workers and deployment");
+  for (const name of Object.keys(nodes)) await panel.getByLabel("Use worker " + name).check();
+  await click("Check workers");
+  await panel
+    .getByText(/Online ·/)
+    .first()
+    .waitFor();
+  await click("Review deployment");
+  await panel.getByLabel("Automatically publish future changes").check();
+  await click("Publish and enable automation");
+  await panel.getByText(/Published and verified/).waitFor();
+  await shot("deployment");
+  const inspect = async (name) => {
+    const response = await fetch(nodes[name] + "/sites/Orbit/index.html");
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  for (const name of Object.keys(nodes)) assert.match(await inspect(name), /Mission control/);
+  const savePath = path.join(dir, "projects/Orbit/index.html");
+  await writeFile(savePath, "<h1>Autonomous update</h1>");
+  const deadline = Date.now() + 25000;
+  while (!/Autonomous update/.test(await inspect("WEST")) && Date.now() < deadline)
+    await page.waitForTimeout(500);
+  for (const name of Object.keys(nodes)) assert.match(await inspect(name), /Autonomous update/);
+  await click("Pause automation");
+  await panel.getByText(/Automatic publishing paused/).waitFor();
+  page.once("dialog", (d) => d.accept());
+  await click("Roll back release");
+  await panel.getByText(/Rolled back/).waitFor();
+  for (const name of Object.keys(nodes)) assert.match(await inspect(name), /Mission control/);
+  await click("Plugin batch");
+  await fill("Batch input", "hello east\nhello west\nhello again");
+  await click("Send 3 jobs to 2 workers");
+  await panel.getByText("Batch finished").waitFor();
+  await panel.getByText("HELLO EAST", { exact: true }).waitFor();
+  await panel.getByText("HELLO WEST", { exact: true }).waitFor();
+  await panel.getByText("HELLO AGAIN", { exact: true }).waitFor();
+  assert.deepEqual(await panel.locator("pre").allTextContents(), [
+    "HELLO EAST",
+    "HELLO WEST",
+    "HELLO AGAIN",
+  ]);
+  await shot("batch");
+  await close();
+  console.log(
+    "PASS autonomous publishing, rollback and signed transform batch on two independent workers",
+  );
+
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
-  if (child.exitCode === null) {
-    child.kill();
-    await once(child, "exit");
-  }
+  for (const child of children.reverse())
+    if (child.exitCode === null) {
+      child.kill();
+      await once(child, "exit");
+    }
   await rm(dir, { recursive: true, force: true });
 }

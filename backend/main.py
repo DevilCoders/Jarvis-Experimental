@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import extensions, fleet, home, projects, research, scratch, vault
+from . import deploy, extensions, fleet, home, projects, research, scratch, vault
 from .providers.base import AssistantProvider
 from .providers.custom_api import Provider, ProviderError, installed_models
 from .providers.hub import AIHub, Ask, Selection
@@ -72,16 +72,21 @@ def create_app(
         except (OSError, RuntimeError):
             log.exception("Speech synthesis unavailable")
             app.state.synth = None
+        watch = asyncio.create_task(operations.watch())
         print(f"READY {origin}", flush=True)
         try:
             yield
         finally:
+            watch.cancel()
+            await asyncio.gather(watch, return_exceptions=True)
             await hub.private.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     host = origin.split("://")[1]
     registry = extensions.Registry(store.path)
     app.include_router(registry.router)
+    operations = deploy.Coordinator(folder, hub.private_only, registry, transport)
+    app.include_router(operations.router)
     app.include_router(vault.routes(store.path))
     app.include_router(projects.routes(folder))
     app.include_router(home.routes(hub.private_only, transport))
@@ -340,7 +345,16 @@ def create_app(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=3210)
+    parser.add_argument(
+        "--worker",
+        action="store_true",
+        help="Serve the isolated worker API and published sites on loopback.",
+    )
     args = parser.parse_args()
+    if args.worker:
+        from .worker import serve
+
+        return serve(args.port)
     data = Path(os.getenv("JARVIS_DATA", ROOT / ".data"))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", args.port))

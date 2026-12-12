@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
 import { WebSearch, Research } from "./panels/Research";
+import { Operations } from "./panels/Operations";
 import { Launcher } from "./panels/Launcher";
 import { Board, due } from "./panels/Board";
 import { useVault } from "./services/vault";
@@ -837,7 +838,8 @@ function App() {
           )}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
-          {panel === "Builder" && <Builder />}
+          {panel === "Builder" && <Builder deploy={() => open("Deployments")} />}
+          {panel === "Deployments" && <Operations />}
           {panel === "Infrastructure" && <Fleet terminal={() => open("Terminal")} />}
           {panel === "Missions" && <Missions ai={boot.ai} configure={() => open("AI providers")} />}
           {panel === "Terminal" && (
@@ -880,6 +882,7 @@ function App() {
               <div className="tools">
                 <button onClick={() => open("Infrastructure")}>Infrastructure</button>
                 <button onClick={() => open("Plugins")}>Plugins</button>
+                <button onClick={() => open("Deployments")}>Workers and deployment</button>
                 <button onClick={() => open("Lighting")}>Lighting</button>
                 <button onClick={() => open("Alerts")}>Alerts</button>
                 {window.desktop && (

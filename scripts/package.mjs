@@ -11,6 +11,13 @@ const stage = mkdtempSync(".cache/bundle-");
 // Only distribute files extracted from the pinned speech archive for this build.
 const speech = mkdtempSync(".cache/speech-");
 execFileSync(python, ["scripts/model.py", "--destination", speech], { stdio: "inherit" });
+// Wasmtime loads a platform-specific file via ctypes. PyInstaller's default
+// glob for lib*.so skips the leading underscore in _libwasmtime.so.
+const vmLibrary = execFileSync(
+  python,
+  ["-c", "from wasmtime._ffi import filename;print(filename)"],
+  { encoding: "utf8" },
+).trim();
 const meta = JSON.parse(readFileSync("package.json"));
 const version = JSON.parse(readFileSync("node_modules/electron/package.json")).version;
 mkdirSync(stage + "/desktop");
@@ -43,8 +50,8 @@ execFileSync(
     ".cache/pyi",
     "--collect-all",
     "vosk",
-    "--collect-all",
-    "wasmtime",
+    "--add-binary",
+    vmLibrary + ":wasmtime/" + process.platform + "-x86_64",
     "--collect-all",
     "espeakng_loader",
     "--collect-all",

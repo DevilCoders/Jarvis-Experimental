@@ -15,7 +15,7 @@ export function download(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-export function Builder() {
+export function Builder({ deploy }: { deploy: () => void }) {
   const jobs = useMissions();
   const drafts = jobs.flatMap((j) =>
     j.steps
@@ -129,6 +129,9 @@ export function Builder() {
             >
               <Download />
               Export saved files
+            </button>
+            <button disabled={modified || busy} title="Deploy saved web assets" onClick={deploy}>
+              Deploy site
             </button>
             {window.desktop?.project && (
               <button onClick={() => void run(() => window.desktop!.project!(name))}>

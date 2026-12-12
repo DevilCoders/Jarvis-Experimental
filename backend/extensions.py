@@ -92,7 +92,7 @@ class Registry:
         self.router.post("/manage")(self.manage)
         self.router.post("/run")(self.run)
 
-    def run(self, request: Invocation):
+    def executable(self, request: Invocation):
         with closing(sqlite3.connect(self.path)) as db:
             row = db.execute(
                 "SELECT fingerprint,envelope FROM plugins WHERE id=? AND enabled=1",
@@ -109,6 +109,10 @@ class Registry:
             or info["digest"] != request.digest
         ):
             raise HTTPException(409, "Reload and review this plugin first.")
+        return pack
+
+    def run(self, request: Invocation):
+        pack = self.executable(request)
         module = Package.model_validate_json(b64decode(pack.payload)).module
         return {"text": plugin_vm.execute(module, request.text)}
 
