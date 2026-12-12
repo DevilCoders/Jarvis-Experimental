@@ -14,6 +14,7 @@ from .workflows import Workflow
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    theme: Literal["Ice", "Aurora", "Solar", "Violet"] = "Ice"
     voice: str = "en-us"
     recognition: Literal["vosk", "whisper"] = "vosk"
     synthesis: Literal["espeak", "piper"] = "espeak"

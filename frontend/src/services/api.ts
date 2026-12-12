@@ -9,6 +9,7 @@ export type Rule = {
   mode: "exact" | "keyword" | "fuzzy";
 };
 export type Settings = {
+  theme: string;
   wake_phrase: string;
   recognition: "vosk" | "whisper";
   synthesis: "espeak" | "piper";
@@ -113,6 +114,7 @@ declare global {
         input: (id: string, data: string | number[] | null) => void;
         listen: (cb: (data: string | null) => void) => () => void;
       };
+      display: (action: "pin" | "next") => void;
       minimize: () => void;
       fullscreen: () => void;
       close: () => void;

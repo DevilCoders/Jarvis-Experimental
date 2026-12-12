@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("desktop", {
       return () => ipcRenderer.removeListener("terminal-data", handler);
     },
   },
+  display: (action) => ipcRenderer.send("display", action),
   minimize: () => ipcRenderer.send("minimize"),
   fullscreen: () => ipcRenderer.send("fullscreen"),
   close: () => ipcRenderer.send("close"),

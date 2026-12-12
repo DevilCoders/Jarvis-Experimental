@@ -202,6 +202,14 @@ try {
   await b("Enable").waitFor();
   await close();
   console.log("PASS plugin review, installation and deactivation");
+  const scene = page.getByLabel("Hologram view");
+  await scene.selectOption("Queries");
+  await page.getByLabel(/Queries constellation/).press("ArrowUp");
+  await shot("constellation");
+  await scene.selectOption("Missions");
+  await page.getByLabel(/Missions constellation/).waitFor();
+  await scene.selectOption("Earth");
+  await page.locator(".earth[data-longitude]").waitFor();
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

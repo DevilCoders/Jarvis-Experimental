@@ -48,6 +48,7 @@ import { Missions } from "./panels/Missions";
 import { usePipelines } from "./panels/Pipelines";
 import { useMissions } from "./services/missions";
 import { archive } from "./services/vault";
+import type { Scene } from "./visuals/Constellation";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
   api,
@@ -257,6 +258,7 @@ function App() {
   const running = missions.filter((j) => j.state === "running").length;
   const [bus] = useState(() => new AudioBus());
   const [state, setState] = useState<State>("INITIALIZING");
+  const [scene, display] = useState<Scene>("Earth");
   const [boot, setBoot] = useState<Boot>(),
     [metrics, setMetrics] = useState<Metrics>();
   const [mic, setMic] = useState(false),
@@ -518,7 +520,7 @@ function App() {
           ? "Speak naturally or type your request…"
           : "Type a request or enable voice input";
   return (
-    <div className="shell" data-state={state}>
+    <div className="shell" data-state={state} data-theme={config?.settings.theme}>
       <Header state={state} online={!!boot && state !== "OFFLINE"} />
       <main>
         <aside className="left">
@@ -565,7 +567,17 @@ function App() {
         </aside>
         <div className="center">
           <section className="stage">
-            <Hologram bus={bus} busy={busy} />
+            <Hologram bus={bus} busy={busy} scene={scene} rules={config?.rules ?? []} />
+            <select
+              aria-label="Hologram view"
+              className="sceneMenu"
+              value={scene}
+              onChange={(e) => display(e.target.value as Scene)}
+            >
+              {["Earth", "Queries", "Memory", "Missions"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
             <div className="response" aria-live="polite">
               <button title={message} onClick={() => (current ? open("Memory") : open("Chat"))}>
                 {message}
@@ -825,7 +837,32 @@ function App() {
               <div className="tools">
                 <button onClick={() => open("Infrastructure")}>Infrastructure</button>
                 <button onClick={() => open("Plugins")}>Plugins</button>
+                {window.desktop && (
+                  <>
+                    <button onClick={() => window.desktop?.display("pin")}>
+                      Toggle always on top
+                    </button>
+                    <button onClick={() => window.desktop?.display("next")}>Next display</button>
+                  </>
+                )}
               </div>
+              <label>
+                Interface palette{" "}
+                <select
+                  aria-label="Interface palette"
+                  value={boot.config.settings.theme}
+                  onChange={(e) =>
+                    void save({
+                      ...boot.config,
+                      settings: { ...boot.config.settings, theme: e.target.value },
+                    }).catch((e) => failure(String(e)))
+                  }
+                >
+                  {["Ice", "Aurora", "Solar", "Violet"].map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
               <p>{metrics.available} GB available memory</p>
               <p>
                 {boot.config.rules.filter((r) => r.enabled).length} enabled queries · Local rules

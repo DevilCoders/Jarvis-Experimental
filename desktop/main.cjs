@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, session } = require("electron");
+const { app, screen, BrowserWindow, ipcMain, dialog, shell, session } = require("electron");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
@@ -96,6 +96,22 @@ function open(origin) {
     ipcMain.on(name, (e) => {
       if (trusted(e.senderFrame)) fn();
     });
+  ipcMain.on("display", (event, action) => {
+    if (!trusted(event.senderFrame)) return;
+    if (action === "pin") win.setAlwaysOnTop(!win.isAlwaysOnTop());
+    if (action !== "next") return;
+    const displays = screen.getAllDisplays();
+    if (displays.length < 2) return;
+    const idx = displays.findIndex((d) => d.id === screen.getDisplayMatching(win.getBounds()).id);
+    const target = displays[(idx + 1) % displays.length].workArea;
+    if (win.isFullScreen()) {
+      win.once("leave-full-screen", () => win.setBounds(target));
+      win.setFullScreen(false);
+    } else {
+      if (win.isMaximized()) win.unmaximize();
+      win.setBounds(target);
+    }
+  });
   ipcMain.handle("project", async (e, name) => {
     if (!trusted(e.senderFrame)) throw Error("Invalid sender");
     const error = await shell.openPath(projectPath(name));

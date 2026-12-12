@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { Constellation, type Scene } from "./Constellation";
+import type { Rule } from "../services/api";
 import { loadLand, paintEarth } from "./earth";
 import type { AudioBus } from "../services/audio";
 import { waveform } from "./waveform";
@@ -101,11 +103,22 @@ function Platform() {
     </div>
   );
 }
-export function Hologram({ bus, busy }: { bus: AudioBus; busy: boolean }) {
+export function Hologram({
+  bus,
+  busy,
+  scene,
+  rules,
+}: {
+  bus: AudioBus;
+  busy: boolean;
+  scene: Scene;
+  rules: Rule[];
+}) {
   const caption = useRef<HTMLOutputElement>(null),
     globe = useRef<HTMLCanvasElement>(null),
     wave = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if (scene !== "Earth") return;
     let dispose: (() => void) | undefined;
     let disposed = false;
     loadLand()
@@ -118,20 +131,26 @@ export function Hologram({ bus, busy }: { bus: AudioBus; busy: boolean }) {
       disposed = true;
       dispose?.();
     };
-  }, [bus]);
+  }, [bus, scene]);
   useEffect(() => waveform(wave.current!, bus), [bus]);
   return (
     <>
       <Circuit />
       <div className="floor" />
-      <canvas
-        className="earth"
-        ref={globe}
-        tabIndex={0}
-        aria-label="Interactive Earth. Drag or use arrow keys to rotate, Space to pause, Home to reset."
-        data-busy={busy}
-      />
-      <output ref={caption} className="globeLabel" aria-live="off" />
+      {scene !== "Earth" ? (
+        <Constellation rules={rules} scene={scene} />
+      ) : (
+        <>
+          <canvas
+            className="earth"
+            ref={globe}
+            tabIndex={0}
+            aria-label="Interactive Earth. Drag or use arrow keys to rotate, Space to pause, Home to reset."
+            data-busy={busy}
+          />
+          <output ref={caption} className="globeLabel" aria-live="off" />
+        </>
+      )}
       <Platform />
       <canvas className="wave" ref={wave} />
     </>

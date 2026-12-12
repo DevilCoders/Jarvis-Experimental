@@ -1196,3 +1196,33 @@ textarea {
 .globeLabel:empty {
   display: none;
 }
+.sceneMenu {
+  position: absolute;
+  right: 3%;
+  top: 3%;
+  cursor: pointer;
+  background: #01111ce0;
+  color: var(--light);
+  padding: 0.25em 0.6em;
+  font-size: 0.79em;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.shell[data-theme="Aurora"] {
+  --cyan: #2fffd2;
+  --light: #b5ffce;
+  --line: #0a8c6f;
+  --glow: 0 0 7px #00ffa88a;
+}
+.shell[data-theme="Solar"] {
+  --cyan: #ffbe47;
+  --light: #ffedc8;
+  --line: #c47d34;
+  --glow: 0 0 7px #ffae007e;
+}
+.shell[data-theme="Violet"] {
+  --cyan: #dd9dff;
+  --light: #e6ccff;
+  --line: #855dc4;
+  --glow: 0 0 7px #bc59ff88;
+}
