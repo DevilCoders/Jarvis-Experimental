@@ -1,0 +1,136 @@
+export type Rule = {
+  id: string;
+  enabled: boolean;
+  patterns: string[];
+  responses: string[];
+  category: string;
+  action: string | null;
+  priority: number;
+  mode: "exact" | "keyword" | "fuzzy";
+};
+export type Settings = {
+  voice: string;
+  language: string;
+  speed: number;
+  volume: number;
+  threshold: number;
+  gain: number;
+  silence: number;
+  mode: "continuous" | "wake";
+  speech: boolean;
+  debug: boolean;
+  fallback: string;
+};
+export type Config = { rules: Rule[]; settings: Settings };
+export type Metrics = {
+  cpu: number;
+  ram: number;
+  available: number;
+  gpu: number | null;
+  vram: number | null;
+  temp: number | null;
+};
+export type Boot = {
+  config: Config;
+  actions: string[];
+  languages: string[];
+  voices: string[];
+  metrics: Metrics;
+};
+export type Reply = {
+  response: string;
+  action: string | null;
+  match: string | null;
+  method: string;
+  score: number;
+};
+export type Turn = Reply & { query: string; time: string };
+export type State =
+  | "INITIALIZING"
+  | "STANDBY"
+  | "LISTENING"
+  | "USER_SPEAKING"
+  | "PROCESSING"
+  | "RESPONDING"
+  | "SPEAKING"
+  | "EXECUTING"
+  | "ERROR"
+  | "OFFLINE";
+
+declare global {
+  interface Window {
+    desktop?: {
+      minimize: () => void;
+      fullscreen: () => void;
+      close: () => void;
+      browser: () => Promise<boolean>;
+    };
+  }
+}
+
+export async function request(path: string, body?: object, signal?: AbortSignal) {
+  const binary = body instanceof ArrayBuffer;
+  const r = await fetch("/api/" + path, {
+    method: body === undefined ? "GET" : path === "config" ? "PUT" : "POST",
+    headers: {
+      "X-Jarvis": "1",
+      "Content-Type": binary ? "application/octet-stream" : "application/json",
+    },
+    body: binary ? body : JSON.stringify(body),
+    signal,
+  });
+  if (!r.ok) {
+    const detail = (await r.json().catch(() => ({}))).detail;
+    throw Error(
+      typeof detail === "string"
+        ? detail
+        : (detail?.[0]?.msg ?? "Local service error: " + r.status),
+    );
+  }
+  return r;
+}
+export async function api<T>(path: string, body?: object): Promise<T> {
+  return (await request(path, body)).json();
+}
+
+export function telemetry(
+  onInit: (data: Boot) => void,
+  onMetrics: (m: Metrics) => void,
+  offline: () => void,
+) {
+  let closed = false,
+    socket: WebSocket | undefined,
+    retry: number,
+    timer: number;
+  async function connect() {
+    try {
+      const data = await api<Boot>("init");
+      if (closed) return;
+      onInit(data);
+      socket = new WebSocket("ws://" + location.host + "/api/live");
+      socket.onmessage = (e) => onMetrics(JSON.parse(e.data));
+      socket.onopen = () => {
+        timer = window.setInterval(() => {
+          if (socket?.readyState === 1) socket.send("metrics");
+        }, 2000);
+      };
+      socket.onclose = schedule;
+    } catch {
+      schedule();
+    }
+  }
+  function schedule() {
+    clearInterval(timer);
+    if (!closed) {
+      offline();
+      retry = window.setTimeout(connect, 2500);
+    }
+  }
+  void connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    clearInterval(timer);
+    socket?.close();
+  };
+}

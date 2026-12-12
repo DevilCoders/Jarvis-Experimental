@@ -1,0 +1,711 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Activity,
+  AudioLines,
+  Blocks,
+  BookOpen,
+  Bot,
+  BrainCircuit,
+  Calculator as Calc,
+  ChevronRight,
+  CircleCheckBig,
+  CircleDot,
+  Clock3,
+  CodeXml,
+  Cpu,
+  Database,
+  Files,
+  Globe,
+  Hammer,
+  History as HistoryIcon,
+  ListChecks,
+  LockKeyhole,
+  Maximize,
+  Mic,
+  MicOff,
+  Minus,
+  MonitorCog,
+  ScanSearch,
+  Search,
+  SendHorizontal,
+  Settings,
+  Square,
+  Workflow,
+  X,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { Hologram, Reactor } from "./visuals/Hologram";
+import {
+  api,
+  telemetry,
+  type Boot,
+  type Config,
+  type Metrics,
+  type Reply,
+  type State,
+  type Turn,
+} from "./services/api";
+import { AudioBus } from "./services/audio";
+import {
+  Calculator,
+  Dialog,
+  History,
+  Preferences,
+  QueryEditor,
+  metricLines,
+  type Panel,
+} from "./panels/Tools";
+import "@fontsource/orbitron/latin-700.css";
+import "@fontsource/rajdhani/latin-500.css";
+import "@fontsource/rajdhani/latin-600.css";
+import "@fontsource/rajdhani/latin-700.css";
+import "@fontsource/exo-2/latin-400.css";
+import "./style.css";
+
+const capabilities: [LucideIcon, string, Panel?][] = [
+  [Bot, "Assistant", "Chat"],
+  [CodeXml, "Code Generation"],
+  [Hammer, "Build & Compile"],
+  [ScanSearch, "Debug & Analyze"],
+  [MonitorCog, "System Control", "System Control"],
+  [Files, "File Management"],
+  [Search, "Web Search"],
+  [BookOpen, "Research"],
+  [Workflow, "Automation"],
+  [Blocks, "Custom Workflows"],
+  [BrainCircuit, "Memory", "Memory"],
+  [Database, "Query Management", "Queries"],
+  [Settings, "Settings", "Settings"],
+];
+const commands: [LucideIcon, string, string][] = [
+  [Activity, "System status", "show system information"],
+  [Clock3, "Current time", "what time is it"],
+  [Calc, "Open calculator", "open calculator"],
+  [Globe, "Open browser", "open browser"],
+  [ListChecks, "Show commands", "show registered commands"],
+];
+const tabs = ["Chat", "Codex", "Builder", "Terminal", "Browser", "Memory", "Queries", "Logs"];
+const unavailable = "Unavailable · requires a future provider or additional permissions";
+const pad = (n: number) => String(n).padStart(2, "0");
+function Clock({ uptime = false }) {
+  const [date, set] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => set(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  if (uptime) {
+    const n = Math.floor(performance.now() / 1000);
+    return (
+      <>
+        UPTIME &nbsp;{pad(Math.floor(n / 3600))}:{pad(Math.floor(n / 60) % 60)}:{pad(n % 60)}
+      </>
+    );
+  }
+  return (
+    <div className="clock">
+      <strong>{[date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(":")}</strong>
+      <span>
+        {date.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        })}
+      </span>
+    </div>
+  );
+}
+function HudPanel({
+  title,
+  icon: Icon,
+  children,
+  variant = "",
+}: {
+  title: string;
+  icon: LucideIcon;
+  children: ReactNode;
+  variant?: string;
+}) {
+  return (
+    <section className={"hud " + variant}>
+      <span className="edge top" />
+      <span className="edge bottom" />
+      <h2>
+        <Icon />
+        {title}
+        <i />
+      </h2>
+      <div className="inside">{children}</div>
+    </section>
+  );
+}
+function Header({ state, online }: { state: State; online: boolean }) {
+  const native = window.desktop;
+  return (
+    <header>
+      <svg
+        className="barArt"
+        viewBox="0 0 1600 110"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="#146789"
+      >
+        <path d="M0 10L10 0H494L561 74H1040L1106 0H1582L1600 19V70L1577 94H1225L1208 78H1084L1057 103H538L515 88H435L418 103H24L0 79" />
+        <path d="M0 70L27 97H204L211 90H348M494 0L555 80H1047L1106 0M1254 84H1573L1599 57" />
+        <path
+          stroke="#07dcff"
+          strokeWidth="2"
+          d="M0 79L23 103H119M1599 70L1576 94H1494M534 45L561 74H635M965 74H1040L1066 44"
+        />
+        <path stroke="#21eaff" strokeWidth="5" d="M151 97H195L202 90H249M1379 88H1440M764 74H836" />
+      </svg>
+      <div className="brand">
+        <Reactor />
+        <div>
+          <h1>J.A.R.V.I.S.</h1>
+          <span>Just A Rather Very Intelligent System</span>
+        </div>
+      </div>
+      <div className="status">
+        <b className={online ? "online" : "down"}>
+          <i /> SYSTEM {online ? "ONLINE" : "OFFLINE"}
+        </b>
+        <em>//</em>
+        <span>
+          MODE: <b>ASSISTANT</b>
+        </span>
+        <em>//</em>
+        <span>
+          STATUS: <b>{state.replace("_", " ")}</b>
+        </span>
+      </div>
+      <div className="window">
+        <Clock />
+        <div>
+          {native && (
+            <button aria-label="Minimize" onClick={native.minimize}>
+              <Minus />
+            </button>
+          )}
+          <button
+            aria-label="Toggle fullscreen"
+            onClick={() =>
+              native
+                ? native.fullscreen()
+                : document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen()
+            }
+          >
+            {native ? <Square /> : <Maximize />}
+          </button>
+          {native && (
+            <button aria-label="Close window" onClick={native.close}>
+              <X />
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+function Footer() {
+  return (
+    <footer>
+      <svg viewBox="0 0 1600 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <defs>
+          <g id="rail">
+            <path d="M0 5H116L137 25H436L469 58H801M0 19L16 35H425L463 73H800M11 45H372L390 63H428" />
+            <path strokeWidth="3" d="M0 19L16 35H210M325 35H425L463 73H603M472 58H565" />
+            <path strokeWidth="6" stroke="#47edff" d="M42 34H202L211 26H252M665 72H801" />
+            <path strokeDasharray="4 6" strokeWidth="6" d="M276 25H352M499 66H540" />
+          </g>
+        </defs>
+        <use href="#rail" />
+        <use href="#rail" transform="translate(1600 0) scale(-1 1)" />
+      </svg>
+      <div className="motto">
+        BUILD <i>•</i> AUTOMATE <i>•</i> OPTIMIZE <i>•</i> EVOLVE
+      </div>
+      <small>
+        <Clock uptime />
+      </small>
+      <small>J.A.R.V.I.S. &nbsp; / &nbsp; V.0.1.0</small>
+    </footer>
+  );
+}
+
+function App() {
+  const [bus] = useState(() => new AudioBus());
+  const [state, setState] = useState<State>("INITIALIZING");
+  const [boot, setBoot] = useState<Boot>(),
+    [metrics, setMetrics] = useState<Metrics>();
+  const [mic, setMic] = useState(false),
+    [micMessage, setMicMessage] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]),
+    [logs, setLogs] = useState<string[]>([]);
+  const [text, write] = useState(""),
+    [panel, setPanel] = useState<Panel>();
+  const [error, setError] = useState(""),
+    [sleeping, sleep] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const memory = useRef({ asleep: false, seq: 0, connected: false, asked: false });
+  const session = memory.current;
+  const current = turns[0];
+  const config = boot?.config;
+  const busy = ["PROCESSING", "EXECUTING", "RESPONDING"].includes(state);
+  function transition(next: State) {
+    if (next === bus.state) return;
+    bus.state = next;
+    setState(next);
+    setLogs((old) => [new Date().toLocaleTimeString() + "  /  " + next, ...old].slice(0, 100));
+  }
+  function idle() {
+    transition(
+      !session.connected ? "OFFLINE" : bus.active && !session.asleep ? "LISTENING" : "STANDBY",
+    );
+  }
+  function failure(reason: string) {
+    setError(reason);
+    transition("ERROR");
+    window.setTimeout(() => {
+      if (bus.state === "ERROR") idle();
+    }, 4000);
+  }
+  function open(name?: Panel) {
+    if (name === "Browser" && window.desktop) {
+      window.desktop.browser().catch(() => failure("Unable to launch the default browser"));
+      return;
+    }
+    setPanel(name === "Chat" ? undefined : name);
+    if (name === "Chat") input.current?.focus();
+  }
+  async function save(data: Config) {
+    const config = await api<Config>("config", data);
+    setBoot((prev) => prev && { ...prev, config });
+    bus.settings = config.settings;
+    return config;
+  }
+  function cancel() {
+    session.seq++;
+    bus.stop();
+    idle();
+  }
+  async function submit(raw: string, voice = false) {
+    const query = raw.trim();
+    const phrase = query
+      .toLowerCase()
+      .replace(/[^a-z ]/g, "")
+      .trim();
+    if (!query || !session.connected) {
+      idle();
+      return;
+    }
+    if (voice) {
+      const waking = /^(jarvis )?(wake up|resume|wake)$/.test(phrase);
+      if (
+        (session.asleep && !waking) ||
+        (bus.settings.mode === "wake" && !/^jarvis( |$)/.test(phrase))
+      ) {
+        idle();
+        return;
+      }
+    }
+    const seq = ++session.seq;
+    bus.stop();
+    setError("");
+    transition("PROCESSING");
+    try {
+      const reply = await api<Reply>("query", { text: query });
+      if (seq !== session.seq) return;
+      const action = reply.action;
+      if (action) {
+        transition("EXECUTING");
+        await new Promise((r) => setTimeout(r, 140));
+        if (seq !== session.seq) return;
+        switch (action) {
+          case "get_system_info":
+            open("System Control");
+            break;
+          case "calculator":
+            open("Calculator");
+            break;
+          case "queries":
+            open("Queries");
+            break;
+          case "settings":
+            open("Settings");
+            break;
+          case "history":
+            open("Memory");
+            break;
+          case "browser":
+            open("Browser");
+            break;
+          case "clear":
+            open("Clear");
+            break;
+          case "sleep":
+          case "wake":
+            session.asleep = action === "sleep";
+            sleep(session.asleep);
+            open();
+            break;
+        }
+      }
+      setTurns((prev) =>
+        [{ ...reply, query, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 100),
+      );
+      transition("RESPONDING");
+      if (action !== "stop") await bus.speak(reply.response);
+      if (seq === session.seq) idle();
+    } catch (e) {
+      if (seq === session.seq) failure(String(e));
+    }
+  }
+  bus.onState = transition;
+  bus.onText = (t) => void submit(t, true);
+  bus.onError = failure;
+  bus.onMic = (on, msg) => {
+    setMic(on);
+    setMicMessage(msg);
+    if (["STANDBY", "LISTENING", "USER_SPEAKING", "PROCESSING"].includes(bus.state)) idle();
+  };
+  useEffect(() => {
+    const off = telemetry(
+      (data) => {
+        session.connected = true;
+        setBoot(data);
+        setMetrics(data.metrics);
+        bus.settings = data.config.settings;
+        idle();
+        if (!session.asked) {
+          session.asked = true;
+          void bus.enable();
+        }
+      },
+      setMetrics,
+      () => {
+        session.connected = false;
+        session.seq++;
+        bus.stop();
+        transition("OFFLINE");
+      },
+    );
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPanel(undefined);
+    };
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      off();
+      bus.destroy();
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, []);
+  const message =
+    state === "ERROR"
+      ? error
+      : state === "OFFLINE"
+        ? "Reconnecting to local service…"
+        : sleeping
+          ? "Standing by"
+          : state === "USER_SPEAKING"
+            ? "Listening…"
+            : busy && state !== "RESPONDING"
+              ? "Processing request…"
+              : (current?.response ?? "How can I help you, Master?");
+  const subtitle = sleeping
+    ? "Say “Jarvis, wake up” to resume"
+    : config?.settings.mode === "wake"
+      ? "Begin your request with “Jarvis”"
+      : mic
+        ? "Speak naturally or type your request…"
+        : "Type a request or enable voice input";
+  return (
+    <div className="shell" data-state={state}>
+      <Header state={state} online={!!boot && state !== "OFFLINE"} />
+      <main>
+        <aside className="left">
+          <HudPanel title="Capabilities" icon={Blocks} variant="cap">
+            {capabilities.map(([Icon, name, target]) => (
+              <button
+                key={name}
+                title={target ? name : unavailable}
+                disabled={!target || !boot}
+                className={(panel ?? "Chat") === target ? "selected" : ""}
+                onClick={() => open(target)}
+              >
+                <Icon />
+                <span>{name}</span>
+                {!target ? (
+                  <LockKeyhole className="lock" />
+                ) : target === (panel ?? "Chat") ? (
+                  <ChevronRight className="arrow" />
+                ) : null}
+              </button>
+            ))}
+          </HudPanel>
+          <HudPanel title="Voice link" icon={AudioLines} variant="link">
+            <button
+              className="voiceLink"
+              title={micMessage || "Click to mute"}
+              disabled={!boot}
+              onClick={() => (mic ? bus.disable() : void bus.enable())}
+            >
+              {mic ? <Mic /> : <MicOff />}
+              <span>
+                {mic ? "Mic connected" : "Mic offline"}
+                <small>
+                  {mic
+                    ? config?.settings.mode === "wake"
+                      ? "Wake word"
+                      : "Continuous"
+                    : "Enable microphone"}
+                </small>
+              </span>
+              <i className={mic ? "on" : ""} />
+            </button>
+          </HudPanel>
+        </aside>
+        <div className="center">
+          <section className="stage">
+            <Hologram bus={bus} busy={busy} />
+            <div className="response" aria-live="polite">
+              <button title={message} onClick={() => (current ? open("Memory") : open("Chat"))}>
+                {message}
+              </button>
+              <span>{subtitle}</span>
+            </div>
+          </section>
+          <section className="hud console">
+            <span className="edge top" />
+            <span className="edge bottom" />
+            <nav>
+              {tabs.map((tab) => {
+                const enabled = ["Chat", "Browser", "Memory", "Queries", "Logs"].includes(tab);
+                return (
+                  <button
+                    key={tab}
+                    disabled={!enabled || !boot}
+                    title={enabled ? tab : unavailable}
+                    className={tab === "Chat" ? "active" : ""}
+                    onClick={() => open(tab as Panel)}
+                  >
+                    {tab}
+                    {!enabled && <LockKeyhole />}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="chat" aria-live="polite">
+              {current && (
+                <div>
+                  <b>YOU</b>
+                  <ChevronRight />
+                  {current.query}
+                </div>
+              )}
+              <div>
+                <b>J.A.R.V.I.S.</b>
+                <ChevronRight />
+                {state === "ERROR"
+                  ? error
+                  : (current?.response ?? "I'm ready. Tell me what you need.")}
+              </div>
+              {current && config?.settings.debug && (
+                <small>
+                  {current.match ?? "unregistered"} · {current.method} · score {current.score} ·{" "}
+                  {current.action ?? "no action"}
+                </small>
+              )}
+            </div>
+            <form
+              className="command"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (text.trim()) {
+                  void submit(text);
+                  write("");
+                }
+              }}
+            >
+              <label>
+                <i />
+                <input
+                  aria-label="Command"
+                  ref={input}
+                  value={text}
+                  onChange={(e) => write(e.target.value)}
+                  placeholder="Type your request or speak…"
+                  maxLength={500}
+                  autoComplete="off"
+                />
+              </label>
+              <div>
+                <button
+                  type="button"
+                  disabled={!boot}
+                  title={micMessage || "Mute microphone"}
+                  aria-label="Microphone"
+                  onClick={() => (mic ? bus.disable() : void bus.enable())}
+                >
+                  {mic ? <Mic /> : <MicOff />}
+                </button>
+                {state === "SPEAKING" && !text ? (
+                  <button type="button" aria-label="Stop talking" onClick={cancel}>
+                    <Square />
+                  </button>
+                ) : (
+                  <button aria-label="Send" disabled={!session.connected}>
+                    <SendHorizontal />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Preferences"
+                disabled={!boot}
+                onClick={() => open("Settings")}
+              >
+                <Settings />
+              </button>
+            </form>
+          </section>
+        </div>
+        <aside className="right">
+          <HudPanel title="Active tasks" icon={ListChecks} variant="tasks">
+            <div>
+              <CircleDot />
+              {busy
+                ? "Processing request"
+                : state === "SPEAKING"
+                  ? "Playing response"
+                  : sleeping
+                    ? "Waiting for wake word"
+                    : state === "USER_SPEAKING"
+                      ? "Receiving speech"
+                      : "Waiting for your command…"}
+            </div>
+            <div>
+              <CircleCheckBig />
+              {state === "OFFLINE"
+                ? "Service offline"
+                : state === "ERROR"
+                  ? "Check assistant log"
+                  : sleeping
+                    ? "Sleep mode"
+                    : mic
+                      ? "Listening enabled"
+                      : "Ready to assist"}
+            </div>
+            <button onClick={() => open("Memory")}>
+              <HistoryIcon />
+              {turns.length
+                ? turns.length + " recent " + (turns.length === 1 ? "query" : "queries")
+                : "No recent queries"}
+            </button>
+          </HudPanel>
+          <HudPanel title="System metrics" icon={Cpu} variant="metrics">
+            {metrics && metricLines(metrics)}
+          </HudPanel>
+          <HudPanel title="Quick commands" icon={Zap} variant="quick">
+            {commands.map(([Icon, label, q]) => (
+              <button key={label} disabled={!session.connected} onClick={() => void submit(q)}>
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </HudPanel>
+        </aside>
+      </main>
+      <Footer />
+      {panel && boot && (
+        <Dialog
+          title={
+            panel === "Queries"
+              ? "Query management"
+              : panel === "Memory"
+                ? "Session memory"
+                : panel === "Clear"
+                  ? "Clear conversation?"
+                  : panel
+          }
+          close={() => open()}
+        >
+          {panel === "Queries" && <QueryEditor boot={boot} save={save} />}
+          {panel === "Settings" && <Preferences boot={boot} save={save} close={() => open()} />}
+          {panel === "Calculator" && <Calculator />}
+          {panel === "Memory" && (
+            <>
+              <div className="tools">
+                In memory only · last 100 requests
+                <button onClick={() => open("Clear")}>Clear conversation</button>
+              </div>
+              <History turns={turns} debug={boot.config.settings.debug} />
+            </>
+          )}
+          {panel === "Logs" && (
+            <>
+              <p>Session events · local rule engine</p>
+              {logs.map((l, i) => (
+                <div className="log" key={i}>
+                  {l}
+                </div>
+              ))}
+            </>
+          )}
+          {panel === "System Control" && metrics && (
+            <div className="details">
+              {metricLines(metrics)}
+              <p>{metrics.available} GB available memory</p>
+              <p>
+                {boot.config.rules.filter((r) => r.enabled).length} enabled queries · Local rule
+                engine
+              </p>
+              <small>N/A indicates no supported sensor on this host.</small>
+            </div>
+          )}
+          {panel === "Browser" && (
+            <>
+              <p>Open example.org in your default browser?</p>
+              <div className="tools">
+                <button onClick={() => open()}>Cancel</button>
+                <button
+                  onClick={() => {
+                    open();
+                    window.open("https://example.org/", "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  Open browser
+                </button>
+              </div>
+            </>
+          )}
+          {panel === "Clear" && (
+            <>
+              <p>
+                This removes all queries and replies from session memory. Saved commands are
+                preserved.
+              </p>
+              <div className="tools">
+                <button onClick={() => open()}>Cancel</button>
+                <button
+                  onClick={() => {
+                    cancel();
+                    setTurns([]);
+                    open();
+                  }}
+                >
+                  Clear now
+                </button>
+              </div>
+            </>
+          )}
+        </Dialog>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

@@ -1,0 +1,214 @@
+[
+  {
+    "id": "greeting",
+    "patterns": [
+      "hello jarvis",
+      "hey jarvis",
+      "hi",
+      "good morning jarvis",
+      "hello",
+      "jarvis"
+    ],
+    "responses": [
+      "Hello, sir. All systems are operational.",
+      "Welcome back. How may I assist you?"
+    ],
+    "category": "conversation",
+    "action": null
+  },
+  {
+    "id": "time",
+    "patterns": [
+      "what time is it",
+      "what is the time",
+      "whats the time",
+      "tell me the time",
+      "time",
+      "current time"
+    ],
+    "responses": [
+      "The time is {time}."
+    ],
+    "category": "system",
+    "action": null
+  },
+  {
+    "id": "date",
+    "patterns": [
+      "what is todays date",
+      "whats todays date",
+      "date",
+      "what day is it",
+      "what is the date",
+      "todays date"
+    ],
+    "responses": [
+      "Today is {date}."
+    ],
+    "category": "system",
+    "action": null
+  },
+  {
+    "id": "system_status",
+    "patterns": [
+      "system status",
+      "show system status",
+      "show system information",
+      "how is the system running",
+      "system info",
+      "show system info"
+    ],
+    "responses": [
+      "CPU usage is {cpu} percent. Memory usage is {ram} percent, with {available} gigabytes available."
+    ],
+    "category": "system",
+    "action": "get_system_info"
+  },
+  {
+    "id": "cpu",
+    "patterns": [
+      "cpu usage",
+      "what is my cpu usage",
+      "what is my c p u usage",
+      "how busy is my cpu"
+    ],
+    "responses": [
+      "CPU usage is {cpu} percent."
+    ],
+    "category": "system",
+    "action": null
+  },
+  {
+    "id": "memory",
+    "patterns": [
+      "how much ram is available",
+      "ram usage",
+      "memory usage",
+      "available memory"
+    ],
+    "responses": [
+      "{available} gigabytes available. Memory usage is {ram} percent."
+    ],
+    "category": "system",
+    "action": null
+  },
+  {
+    "id": "calculator",
+    "patterns": [
+      "open calculator",
+      "open the calculator",
+      "calculator"
+    ],
+    "responses": [
+      "Opening the calculator."
+    ],
+    "category": "system",
+    "action": "calculator"
+  },
+  {
+    "id": "browser",
+    "patterns": [
+      "open browser",
+      "open the browser",
+      "open web browser"
+    ],
+    "responses": [
+      "Open your default browser?"
+    ],
+    "category": "system",
+    "action": "browser"
+  },
+  {
+    "id": "commands",
+    "patterns": [
+      "show registered commands",
+      "show commands",
+      "list commands",
+      "queries",
+      "help",
+      "what can you do"
+    ],
+    "responses": [
+      "Here are your registered commands."
+    ],
+    "category": "system",
+    "action": "queries"
+  },
+  {
+    "id": "clear",
+    "patterns": [
+      "clear conversation",
+      "clear chat",
+      "clear the conversation"
+    ],
+    "responses": [
+      "Clear the current conversation?"
+    ],
+    "category": "system",
+    "action": "clear"
+  },
+  {
+    "id": "sleep",
+    "patterns": [
+      "go to sleep",
+      "sleep",
+      "standby",
+      "stand by"
+    ],
+    "responses": [
+      "Standing by. Say Jarvis, wake up to resume."
+    ],
+    "category": "system",
+    "action": "sleep"
+  },
+  {
+    "id": "wake",
+    "patterns": [
+      "wake up",
+      "resume",
+      "wake"
+    ],
+    "responses": [
+      "I am listening."
+    ],
+    "category": "system",
+    "action": "wake"
+  },
+  {
+    "id": "stop",
+    "patterns": [
+      "stop talking",
+      "be quiet",
+      "stop speaking"
+    ],
+    "responses": [
+      "Speech stopped."
+    ],
+    "category": "system",
+    "action": "stop"
+  },
+  {
+    "id": "settings",
+    "patterns": [
+      "open settings",
+      "settings"
+    ],
+    "responses": [
+      "Voice and system settings."
+    ],
+    "category": "system",
+    "action": "settings"
+  },
+  {
+    "id": "history",
+    "patterns": [
+      "show history",
+      "show memory"
+    ],
+    "responses": [
+      "Here is your session history."
+    ],
+    "category": "system",
+    "action": "history"
+  }
+]

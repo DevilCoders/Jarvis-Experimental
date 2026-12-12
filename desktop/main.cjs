@@ -1,0 +1,123 @@
+const { app, BrowserWindow, ipcMain, dialog, shell, session } = require("electron");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { createInterface } = require("node:readline");
+const fs = require("node:fs");
+let backend,
+  win,
+  quitting = false;
+
+function open(origin) {
+  win = new BrowserWindow({
+    width: 1550,
+    height: 940,
+    minWidth: 1000,
+    minHeight: 660,
+    frame: false,
+    fullscreen: true,
+    backgroundColor: "#00080e",
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: true,
+    },
+  });
+  const trusted = (frame) => frame === win.webContents.mainFrame && frame.url === origin + "/";
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  for (const [name, fn] of Object.entries({
+    minimize: () => win.minimize(),
+    fullscreen: () => win.setFullScreen(!win.isFullScreen()),
+    close: () => win.close(),
+  }))
+    ipcMain.on(name, (e) => {
+      if (trusted(e.senderFrame)) fn();
+    });
+  ipcMain.handle("browser", async (e) => {
+    if (!trusted(e.senderFrame)) return false;
+    const { response } = await dialog.showMessageBox(win, {
+      message: "Open the default browser to example.org?",
+      buttons: ["Cancel", "Open"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) return false;
+    await shell.openExternal("https://example.org/");
+    return true;
+  });
+  const marker = path.join(app.getPath("userData"), "microphone-consent");
+  session.defaultSession.setPermissionCheckHandler(
+    (wc, p, o, d) =>
+      wc === win.webContents &&
+      p === "media" &&
+      o === origin &&
+      d.mediaType === "audio" &&
+      fs.existsSync(marker),
+  );
+  session.defaultSession.setPermissionRequestHandler(async (wc, p, allow, d) => {
+    if (
+      wc !== win.webContents ||
+      !trusted(wc.mainFrame) ||
+      p !== "media" ||
+      d.mediaTypes?.join() !== "audio"
+    )
+      return allow(false);
+    if (!fs.existsSync(marker)) {
+      const { response } = await dialog.showMessageBox(win, {
+        message: "Allow hands-free microphone access?",
+        detail:
+          "Recognition runs locally. No recordings are saved. Use the mic control to disconnect.",
+        buttons: ["Decline", "Allow"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (response !== 1) return allow(false);
+      fs.writeFileSync(marker, "allowed");
+    }
+    allow(true);
+  });
+  win.on("ready-to-show", () => win.show());
+  win.webContents.on("before-input-event", (_, e) => {
+    if (e.type === "keyDown" && e.key === "Escape" && win.isFullScreen()) win.setFullScreen(false);
+  });
+  win.loadURL(origin + "/");
+}
+function fail(message) {
+  if (quitting) return;
+  quitting = true;
+  dialog.showErrorBox("J.A.R.V.I.S.", message);
+  app.quit();
+}
+app.whenReady().then(() => {
+  const root = app.getAppPath();
+  const python = path.join(
+    root,
+    ".venv",
+    process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+  );
+  const exe = app.isPackaged
+    ? path.join(
+        process.resourcesPath,
+        "service",
+        "service" + (process.platform === "win32" ? ".exe" : ""),
+      )
+    : python;
+  backend = spawn(exe, [...(app.isPackaged ? [] : ["-m", "backend.main"]), "--port", "0"], {
+    cwd: root,
+    env: { ...process.env, JARVIS_DATA: path.join(app.getPath("userData"), "config") },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  backend.on("error", (e) => fail(e.message));
+  backend.on("exit", () => fail("Local service stopped. Check installation and restart."));
+  createInterface({ input: backend.stdout }).on("line", (line) => {
+    if (/^READY http:\/\/127\.0\.0\.1:\d+$/.test(line) && !win) open(line.slice(6));
+  });
+});
+app.on("window-all-closed", () => app.quit());
+app.on("before-quit", () => {
+  quitting = true;
+  backend?.kill();
+});

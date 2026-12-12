@@ -1,0 +1,168 @@
+import argparse
+import logging
+import os
+import socket
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import uvicorn
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.concurrency import run_in_threadpool
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .providers.base import AssistantProvider
+from .providers.rule_based import RuleBasedProvider
+from .speech.audio import VOICES, Recognizer, Synthesizer, languages
+from .store import Database, Store
+from .system import ACTIONS, metrics, variables
+
+ROOT = Path(__file__).resolve().parents[1]
+log = logging.getLogger("uvicorn.error")
+
+
+class Message(BaseModel):
+    text: str = Field(min_length=1, max_length=1600)
+
+
+def create_app(folder: Path, origin: str, provider: AssistantProvider | None = None):
+    store = Store(folder / "jarvis.db")
+    engine = provider or RuleBasedProvider()
+    recognizer = Recognizer()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            app.state.synth = Synthesizer()
+        except (OSError, RuntimeError):
+            log.exception("Speech synthesis unavailable")
+            app.state.synth = None
+        print(f"READY {origin}", flush=True)
+        yield
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    host = origin.split("://")[1]
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        h = request.headers
+        if h.get("host") != host or h.get("origin", origin) != origin:
+            return Response(status_code=403)
+        if request.url.path.startswith("/api/"):
+            if h.get("x-jarvis") != "1":
+                return Response(status_code=403)
+            if request.method in {"POST", "PUT"} and "content-length" not in h:
+                return Response(status_code=411)
+            if int(h.get("content-length", 0)) > 4_000_000:
+                return Response(status_code=413)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            f"connect-src 'self' ws://{host}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.get("/api/init")
+    def init():
+        return {
+            "config": store.load(),
+            "actions": ACTIONS,
+            "languages": languages(),
+            "voices": VOICES,
+            "metrics": metrics(),
+        }
+
+    @app.put("/api/config")
+    def update(config: Database):
+        if config.settings.language not in languages():
+            raise HTTPException(422, "Install the selected speech model first.")
+        store.save(config)
+        return config
+
+    @app.post("/api/query")
+    async def query(message: Message):
+        config = store.load()
+        context = {
+            "rules": config.rules,
+            "fallback": config.settings.fallback,
+            "variables": variables(await run_in_threadpool(metrics)),
+        }
+        answer = await engine.generate_response(message.text, context)
+        if answer["action"] is not None and answer["action"] not in ACTIONS:
+            raise HTTPException(422, "Unknown action")
+        log.info(
+            '{"event":"match","method":"%s","score":%s}',
+            answer["method"],
+            answer["score"],
+        )
+        return answer
+
+    @app.post("/api/speech")
+    def speech(message: Message):
+        settings = store.load().settings
+        if not app.state.synth:
+            raise HTTPException(503, "Speech synthesis unavailable")
+        try:
+            wav = app.state.synth.render(message.text, settings.voice, settings.speed)
+            return Response(wav, media_type="audio/wav")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/recognize")
+    async def recognize(request: Request):
+        raw = await request.body()
+        if not 0 < len(raw) <= 32_000 * 21 or len(raw) % 2:
+            raise HTTPException(422, "Expected mono PCM16, maximum 21 seconds.")
+        try:
+            config = store.load()
+            phrases = [p for r in config.rules if r.enabled for p in r.patterns]
+            text = await run_in_threadpool(
+                recognizer.transcribe, raw, config.settings.language, phrases
+            )
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(422, "Check the selected local speech model.") from exc
+        return {"text": text}
+
+    @app.websocket("/api/live")
+    async def live(ws: WebSocket):
+        if ws.headers.get("host") != host or ws.headers.get("origin") != origin:
+            await ws.close()
+            return
+        await ws.accept()
+        try:
+            while True:
+                await ws.receive_text()
+                await ws.send_json(await run_in_threadpool(metrics))
+        except WebSocketDisconnect:
+            pass
+
+    if (ROOT / "dist/index.html").exists():
+        app.mount("/", StaticFiles(directory=ROOT / "dist", html=True))
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=3210)
+    args = parser.parse_args()
+    data = Path(os.getenv("JARVIS_DATA", ROOT / ".data"))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", args.port))
+        origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        server = uvicorn.Server(
+            uvicorn.Config(create_app(data, origin), access_log=False)
+        )
+        server.run(sockets=[sock])
+
+
+if __name__ == "__main__":
+    main()

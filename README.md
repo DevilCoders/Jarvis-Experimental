@@ -1,1 +1,98 @@
-# Jarvis-Experimental
+# J.A.R.V.I.S. Experimental
+
+A fullscreen local desktop assistant. The rule engine responds to phrases you register. It does not use a language model, API key, account or remote speech service.
+
+![J.A.R.V.I.S. speaking with the live waveform](docs/screenshots/Jarvis-speaking.png)
+
+[Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Development log](docs/PROGRESS.md)
+
+## Downloads
+
+Use **Code → Download ZIP** on GitHub for the complete source, tests, and setup scripts. Check [Releases](https://github.com/DevilCoders/Jarvis-Experimental/releases) for packaged builds. To run the Linux x86-64 archive, download `Jarvis-linux-x64.tar.gz` and `SHA256SUMS` to the same folder and run the following commands in that folder.
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf Jarvis-linux-x64.tar.gz
+./Jarvis-linux-x64/Jarvis
+```
+
+Check that the archive reports `OK` before extracting. Keep the whole extracted folder together. The app runs on your desktop and requires a Linux graphical session.
+
+## Build from source on Linux x86-64
+
+Use a graphical session with a microphone and speakers for voice interaction. The tested toolchain is Python 3.12 with venv and pip, Node 24 with npm, and Debian 13. Install a system Chromium for the optional browser tests.
+
+```bash
+bash scripts/install.sh
+npm start
+```
+
+Setup installs the locked Node dependencies, Electron, Python packages, and the US English Vosk speech model. It verifies the model archive against a pinned SHA-256 from Alpha Cephei's Maven release. The first install needs internet access to npm, PyPI, Maven Central and Electron's GitHub releases. Launching and using the assistant works offline. Run the installer again to refresh dependencies. After frontend edits, use `npm run build` and relaunch.
+
+Electron starts and stops its own loopback service on a dynamic port. Escape exits fullscreen. The window controls minimize, toggle fullscreen and quit. On Linux, Electron needs working Chromium sandbox support. Use a host that permits user namespaces or a distribution-supported Chromium sandbox configuration.
+
+For local browser development, `npm run serve` starts the compiled UI and service on 127.0.0.1 port 3210. Use that exact host. It checks Host, Origin and a custom request header. Do not expose this service to a public network or an untrusted multi-user host. Other local processes can reach the same service. Desktop window controls are exclusive to Electron.
+
+## First conversation
+
+1. Allow microphone access once. The desktop app remembers approval. Click the microphone to disconnect or reconnect for the session. A denied or missing device leaves keyboard input available.
+2. Say “Jarvis, what time is it?” and then “Show system information.” Wait for each reply to finish. Say “Stop talking” to interrupt a longer answer. Playback suppresses other commands.
+3. Say “Jarvis, go to sleep” and “Jarvis, wake up” to pause and resume. Sleep keeps the mic open for wake detection. Muting disconnects it. In Settings, choose continuous listening or require “Jarvis” at the start of each voice request. Typed input works in both modes.
+4. Adjust mic sensitivity, noise threshold and end-of-speech silence for your room. A headset helps with acoustic echo. Choose voice, speaking rate and volume separately. The app captures up to 20 seconds per utterance. Recognition accuracy varies with speech, noise and the installed vocabulary.
+
+The waveform uses microphone and playback samples, with RMS amplitude and spectrum data from Web Audio. It settles to a flat line in silence. The globe is a rotating orthographic projection with a generated map texture and projected city connections. Its independent animation runs at up to 30 FPS. The audio layer uses the display animation clock.
+
+## Program the assistant
+
+Open **Queries** or **Query Management**. Add one trigger and one answer per line. Matching ignores case, punctuation, and an optional “Jarvis” address. Keyword rules require every whole word in a trigger. Fuzzy rules accept a sequence similarity of at least 0.8. Higher priority wins first, followed by match score, phrase length, then list order. A matching rule chooses randomly among its replies. Settings controls the fallback. Development mode displays the winning rule, method and score.
+
+```json
+[
+  {
+    "id": "morning",
+    "patterns": ["morning briefing", "start my day"],
+    "responses": ["Today is {date}. It is {time}."],
+    "category": "personal",
+    "mode": "exact",
+    "priority": 2,
+    "enabled": true,
+    "action": null
+  }
+]
+```
+
+Variables include `{time}`, `{date}`, `{cpu}`, `{ram}`, `{available}` (GB), `{gpu}`, `{vram}` and `{temp}`. The Test control evaluates the saved rules without executing actions. Export JSON saves the rules. Backup includes settings. Import / restore replaces the selected configuration after confirmation and validation. Export a backup before replacing your defaults. To reset, import [the default query array](backend/defaults.json). Disabling or deleting a built-in also disables its phrase shortcuts. The sidebar still opens the editor and settings.
+
+## Storage and trust
+
+- The SQLite database stores settings and the rule set. In desktop mode it lives under Electron's user data folder in `config/jarvis.db`. In standalone service mode it defaults to `.data/jarvis.db` or the directory given by `JARVIS_DATA`. Desktop and standalone profiles are separate. Delete the `microphone-consent` marker in the desktop profile while the app is closed to reset its permission prompt.
+- Speech audio is processed in memory. Up to 100 query turns and state events are kept in the renderer for the session. Clear conversation asks for confirmation. The service logs match method and score without query content.
+- Only allowlisted actions can execute. No speech or response is evaluated as a shell command. The calculator is built in. Browser launch asks before opening the fixed example.org address in the default browser. Electron has an isolated preload, renderer sandbox and no Node integration in the page.
+- CPU and RAM come from psutil. GPU and VRAM use the first NVIDIA device when nvidia-smi is available. Temperature uses supported CPU sensors. Unsupported readings show N/A. Measurements describe the host running the service, which may be a VM.
+- Locked capabilities and tabs are unavailable. This version does not generate code, execute terminal input, search the web, deploy software, access arbitrary files or automate the OS.
+
+## Speech and provider extensions
+
+The English Vosk model is installed under `.cache/assets/model-en-us`. Unpack another compatible local Vosk model into `.cache/assets/model-<language>` with `am/final.mdl` directly inside the model folder. Reload and select it in Settings. Register phrases in the new language. The wake prefix and built-in controls are English. Small lookahead graphs can use an enabled-phrase grammar with free transcription fallback. Speech output uses eSpeak NG with actual synthesized WAV samples.
+
+Implement `AssistantProvider.generate_response` from [base.py](backend/providers/base.py) in a separate adapter and inject it into `create_app`. Return a plain-text Reply and, optionally, one approved action name. The API validates the action before dispatch. The abstract custom API and local runtime classes provide extension points only. A future adapter can handle user-defined or OpenAI-compatible endpoints, Ollama or vLLM. Load GGUF with a compatible runtime such as llama.cpp, and Safetensors or PyTorch checkpoints with an appropriate architecture and inference engine. Keep model loading, credentials and any opt-in network access outside the renderer.
+
+## Verify and package
+
+```bash
+npm test
+npm run test:ui
+npm run test:desktop
+npm run package
+```
+
+The Python suite checks matching, storage, validation, origin restrictions, WebSocket metrics and offline speech. The UI suite starts temporary services and Chromium, feeds synthesized audio through a virtual MediaStream, checks the waveform, edits and restores queries, restarts the service and verifies persistence. Set `CHROMIUM` if Chromium is outside /usr/bin/chromium. Set `SHOTS` to an existing directory to capture screenshots. The headless Electron check requires native Chromium sandbox support and uses a fake microphone and a temporary profile.
+
+Packaging creates an unpacked, unsigned Linux build at `release/Jarvis-linux-x64/Jarvis`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
+
+```bash
+JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" npm run test:ui
+JARVIS_BINARY="$PWD/release/Jarvis-linux-x64/Jarvis" npm run test:desktop
+```
+
+This prototype targets Linux x86-64. Windows and macOS packages, physical microphone performance and distribution signing have not been verified. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.

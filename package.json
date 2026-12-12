@@ -1,0 +1,37 @@
+{
+  "name": "jarvis-experimental",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "tsc -p frontend && vite build frontend --outDir ../dist --emptyOutDir",
+    "start": "electron .",
+    "serve": ".venv/bin/python -m backend.main",
+    "test": ".venv/bin/python -m unittest discover -s tests -v",
+    "test:ui": "node tests/ui.mjs",
+    "package": "npm run build && node scripts/package.mjs",
+    "test:desktop": "node tests/desktop.mjs"
+  },
+  "dependencies": {
+    "@fontsource/exo-2": "^5.3.1",
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "electron": "^42.11.18",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

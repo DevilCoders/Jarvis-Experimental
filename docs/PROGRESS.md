@@ -1,0 +1,18 @@
+# J.A.R.V.I.S. development log
+
+Baseline — verified the initial master commit (6afec95) contains only a title. Target the supplied globe dashboard with the first reference's navigation, reactive core, and projector. Render each layer independently.
+
+1. Assemble desktop shell, offline dependencies, and a responsive, animated instrument panel.
+2. Implement the provider contract, validated local rules, editable backups, and hardware actions.
+3. Connect microphone capture, offline transcription, speech playback, and a shared audio visualizer.
+4. Verify persistence, safety boundaries, startup, interaction, and rendering. Document distribution and limitations.
+
+Backend milestone — installed the verified Vosk English archive, loaded eSpeak NG, and implemented provider matching, SQLite config, telemetry and local FastAPI endpoints. Desktop shell uses an isolated preload and a loopback service on a dynamic port.
+
+Interface milestone — rendered the globe from Natural Earth coordinates, inspected the console at 1500×900, 1024×680 and 390×844, and refined the gap above the projector. The UI can create, test, export, delete and restore rules.
+
+Voice milestone — compared free transcription with a command grammar. Added a vocabulary built from enabled queries with fallback to unconstrained local speech. Verified generated speech through a browser media stream, the worklet, Vosk, query matching, playback, and return to silence. The initial renderer test also tried to initialize a device on a blank document during restart. Restricted the fixture to the local app.
+
+Release verification — repeated installation with npm ci, separated map data from the application bundle, and checked a strict TypeScript build. All seven Python tests passed. The browser suite passed against the source service and the PyInstaller bundle, including spoken interruption, wake-word sleep and resume, restoring a deleted query, and persistence across a service restart. Both the development Electron window and the packaged Linux executable passed the headless smoke test with native Chromium sandboxing, a simulated microphone, and temporary profiles.
+
+Remaining validation — test physical audio input and acoustic echo in the target room. Verify other operating systems, additional speech languages, hardware-specific sensors and signing separately. AI-backed and privileged capabilities remain locked.
