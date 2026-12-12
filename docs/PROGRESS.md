@@ -15,7 +15,7 @@ Voice milestone — compared free transcription with a command grammar. Added a 
 
 Release verification — repeated installation with npm ci, separated map data from the application bundle, and checked a strict TypeScript build. All seven Python tests passed. The browser suite passed against the source service and the PyInstaller bundle, including spoken interruption, wake-word sleep and resume, restoring a deleted query, and persistence across a service restart. Both the development Electron window and the packaged Linux executable passed the headless smoke test with native Chromium sandboxing, a simulated microphone, and temporary profiles.
 
-Remaining validation — test physical audio input and acoustic echo in the target room. Verify other operating systems, additional speech languages, hardware-specific sensors and signing separately. AI-backed and privileged capabilities remain locked.
+Initial validation gaps included physical microphones, acoustic echo, additional speech languages, hardware-specific sensors, platform packaging, signing and provider integration. The later milestones record which checks have since passed.
 
 Windows packaging — target Windows x64 alongside primary Linux x64. Added native Python launchers, a portable ZIP and a per-user Inno Setup installer. The release workflow checks both targets and verifies installation and removal on a Windows runner. No macOS build is planned.
 
@@ -41,3 +41,11 @@ Platform validation — on the Windows Server 2022 runner, exercised portable se
 - Added per-build RSA-3072 self-signing for the Linux archive, Windows ZIP and Windows installer. Windows SignTool and Inno Setup embed Authenticode signatures in the app, service, installer and uninstaller.
 - The release includes detached signatures and both public certificates. Linux passes the temporary signing key through a pipe. Windows creates a non-exportable key and removes it after the build. No system trust settings are changed.
 - Verified that a changed Linux archive fails its signature check. Added certificate fingerprint checks for Windows downloads and verification instructions for both platforms.
+
+### v0.4.0 development
+
+- Added Codex, Claude, local and cloud Ollama, custom HTTP endpoints and a separate local process adapter for user-owned runtimes. Network AI can be locked out with `JARVIS_PRIVATE_ONLY=1`. The app has no model upload step.
+- Kept saved queries, workflows and the query tester local. AI routing starts in manual mode. Unmatched typed input and voice transcripts require explicit choices. Code Generation and Debug & Analyze now open text-only AI conversations.
+- Kept profiles outside query backups and credentials out of SQLite. Added a per-launch Electron session token, provider validation, cancellation and a fresh speech-only extraction for release packages.
+- Passed 26 backend tests and [both native packaging jobs](https://github.com/DevilCoders/Jarvis-Experimental/actions/runs/49008682290). The packaged UI tests exercised a local HTTP server and a child process fixture, including cancellation and restart. Hosted provider responses were simulated without account credentials. Physical microphones and user-owned inference engines require separate validation.
+- Added the [gallery](GALLERY.md), [developer guide](DEVELOPMENT.md), [API reference](API.md) and [private runtime integration guide](PRIVATE_RUNTIME.md).
