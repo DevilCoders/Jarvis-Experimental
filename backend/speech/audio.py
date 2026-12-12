@@ -52,12 +52,21 @@ class Recognizer:
                 constrained = vosk.KaldiRecognizer(
                     self.model, 16000, json.dumps(vocabulary)
                 )
+                # Small acoustic differences (including between OS voice builds)
+                # can put an incomplete phrase just ahead of a complete command.
+                constrained.SetMaxAlternatives(5)
                 constrained.AcceptWaveform(audio)
-                text = json.loads(constrained.FinalResult())["text"]
-                if "[unk]" not in text and (
-                    text in known or without_name(text) in known
-                ):
-                    return text
+                candidates = json.loads(constrained.FinalResult())["alternatives"]
+                if candidates and "[unk]" not in candidates[0]["text"]:
+                    best = candidates[0].get("confidence", 0)
+                    for candidate in candidates:
+                        text = candidate["text"]
+                        if best - candidate.get("confidence", 0) > 1.0:
+                            break
+                        if "[unk]" not in text and (
+                            text in known or without_name(text) in known
+                        ):
+                            return text
             decoder = vosk.KaldiRecognizer(self.model, 16000)
             decoder.AcceptWaveform(audio)
             return json.loads(decoder.FinalResult())["text"]

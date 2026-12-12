@@ -25,9 +25,9 @@ jobs:
         with:
           python-version: '3.12'
       - if: runner.os == 'Linux'
-        run: bash scripts/install.sh
+        run: python scripts/ci-check.py bash scripts/install.sh
       - if: runner.os == 'Windows'
-        run: ./scripts/install.ps1
+        run: python scripts/ci-check.py pwsh -NoProfile -File scripts/install.ps1
       - run: python scripts/ci-check.py npm test
       - run: python scripts/ci-check.py npm run package
       - name: Test Windows ZIP, installer, desktop app and uninstaller
