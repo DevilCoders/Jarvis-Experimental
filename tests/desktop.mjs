@@ -44,6 +44,20 @@ try {
   await page.getByRole("button", { name: "Microphone", exact: true }).click();
   await page.getByText("Mic offline").waitFor({ timeout: 5000 });
   console.log("PASS desktop microphone consent and disconnect on a simulated device");
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await page.getByRole("button", { name: "Start terminal" }).click();
+  await page.getByText(/Local shell active/).waitFor({ timeout: 10000 });
+  await page.keyboard.type("echo JARVIS_TEST_PTY");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.querySelector(".xterm-rows")?.textContent.split("JARVIS_TEST_PTY").length >= 3,
+    null,
+    { timeout: 10000 },
+  );
+  if (process.env.SHOTS)
+    await page.screenshot({ path: path.join(process.env.SHOTS, "Jarvis-terminal.png") });
+  await page.getByRole("button", { name: "End session" }).click();
+  console.log("PASS approved interactive desktop terminal");
   console.log(
     "PASS isolated Electron window, service connection, microphone decline and time query",
   );

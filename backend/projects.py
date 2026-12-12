@@ -119,7 +119,7 @@ def read(path: Path):
         raw = path.read_bytes()
         if b"\0" in raw:
             raise ValueError()
-        return dict(text=raw.decode("utf8"), base=hashlib.sha256(raw).hexdigest())
+        return {"text": raw.decode("utf8"), "base": hashlib.sha256(raw).hexdigest()}
     except ValueError:
         raise HTTPException(422, "Expected UTF-8 text.")
 

@@ -39,6 +39,7 @@ function open(origin) {
     },
   });
   const trusted = (frame) => frame === win.webContents.mainFrame && frame.url === origin + "/";
+  require("./terminal.cjs")(win, trusted, projectPath);
   session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
     if (details.webContentsId === win.webContents.id && details.url.startsWith(origin + "/api/")) {
       details.requestHeaders["X-Jarvis-Session"] = sessionKey;

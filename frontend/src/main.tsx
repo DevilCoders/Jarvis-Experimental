@@ -1,6 +1,6 @@
 import { version } from "../../package.json";
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   AudioLines,
@@ -72,11 +72,12 @@ import "@fontsource/rajdhani/latin-700.css";
 import "@fontsource/exo-2/latin-400.css";
 import "./style.css";
 
+const Terminal = lazy(() => import("./panels/Terminal"));
 const capabilities: [LucideIcon, string, Panel?][] = [
   [Bot, "Assistant", "Chat"],
   [Sparkles, "AI providers", "AI providers"],
   [CodeXml, "Code Generation", "Code Generation"],
-  [Hammer, "Build & Compile"],
+  [Hammer, "Build & Compile", "Terminal"],
   [ScanSearch, "Debug & Analyze", "Debug & Analyze"],
   [MonitorCog, "System Control", "System Control"],
   [Files, "File Management", "Builder"],
@@ -565,9 +566,16 @@ function App() {
             <nav>
               {tabs.map((tab) => {
                 const enabled =
-                  ["Chat", "Codex", "Builder", "Browser", "Memory", "Queries", "Logs"].includes(
-                    tab,
-                  ) && !(tab === "Codex" && boot?.ai.private_only);
+                  [
+                    "Chat",
+                    "Codex",
+                    "Builder",
+                    "Terminal",
+                    "Browser",
+                    "Memory",
+                    "Queries",
+                    "Logs",
+                  ].includes(tab) && !(tab === "Codex" && boot?.ai.private_only);
                 return (
                   <button
                     key={tab}
@@ -760,6 +768,11 @@ function App() {
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
+          {panel === "Terminal" && (
+            <Suspense fallback={<p>Loading terminal…</p>}>
+              <Terminal />
+            </Suspense>
+          )}
           {panel === "Memory" && (
             <>
               <div className="tools">

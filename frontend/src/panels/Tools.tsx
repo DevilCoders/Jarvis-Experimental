@@ -26,6 +26,7 @@ import {
 export type Panel =
   | "Knowledge"
   | "Builder"
+  | "Terminal"
   | "AI providers"
   | "Code Generation"
   | "Debug & Analyze"

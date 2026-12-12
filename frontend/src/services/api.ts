@@ -80,6 +80,11 @@ export type State =
 declare global {
   interface Window {
     desktop?: {
+      terminal: {
+        start: (project: string, preset: string) => Promise<string | null>;
+        input: (id: string, data: string | number[] | null) => void;
+        listen: (cb: (data: string | null) => void) => () => void;
+      };
       minimize: () => void;
       fullscreen: () => void;
       close: () => void;

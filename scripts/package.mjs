@@ -1,7 +1,7 @@
 import { python, windows } from "./platform.mjs";
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 if (!["linux", "win32"].includes(process.platform) || process.arch !== "x64") {
@@ -14,8 +14,12 @@ execFileSync(python, ["scripts/model.py", "--destination", speech], { stdio: "in
 const meta = JSON.parse(readFileSync("package.json"));
 const version = JSON.parse(readFileSync("node_modules/electron/package.json")).version;
 mkdirSync(stage + "/desktop");
-for (const name of ["main.cjs", "preload.cjs"]) {
+for (const name of ["main.cjs", "preload.cjs", "terminal.cjs"]) {
   copyFileSync("desktop/" + name, stage + "/desktop/" + name);
+}
+for (const name of ["node-pty", "node-pty-" + process.platform + "-x64"]) {
+  const src = "node_modules/@lydell/" + name;
+  cpSync(src, stage + "/" + src, { recursive: true });
 }
 writeFileSync(
   stage + "/package.json",
