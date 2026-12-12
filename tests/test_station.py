@@ -232,6 +232,7 @@ class Workbench(unittest.TestCase):
             "../bad.py",
             "a/../../main.py",
             "weights/model.py",
+            "PRIVATE-AI/runtime/bridge.py",
             "C:/cmd.txt",
             ".env",
             "model.safetensors",
@@ -257,5 +258,9 @@ class Workbench(unittest.TestCase):
             post("history/" + str(result["versions"][0]["id"]), path="app.py").json(),
             old["text"],
         )
+        local = self.home / "projects/Test/private-ai"
+        local.mkdir()
+        (local / "local.py").write_text("private")
         with zipfile.ZipFile(io.BytesIO(post("export").content)) as z:
+            self.assertNotIn("Test/private-ai/local.py", z.namelist())
             self.assertEqual(z.read("Test/app.py"), b"# edited")

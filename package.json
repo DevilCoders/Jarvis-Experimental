@@ -7,6 +7,8 @@
   "scripts": {
     "build": "tsc -p frontend && vite build frontend --outDir ../dist --emptyOutDir",
     "start": "electron .",
+    "private:init": "node scripts/python.mjs scripts/private_ai.py init",
+    "start:private": "node scripts/python.mjs scripts/private_ai.py start",
     "serve": "node scripts/python.mjs -m backend.main",
     "test": "node scripts/python.mjs -m unittest discover -s tests -v",
     "test:ui": "node tests/ui.mjs",

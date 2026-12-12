@@ -11,6 +11,8 @@ from .custom_api import INSTRUCTIONS, ProviderError
 
 
 def runtime_command() -> list[str]:
+    # scripts/private_ai.py maps private-ai/runtime.json to these variables.
+    # Implement inference in the ignored runtime folder, never in the service.
     path = Path(os.environ.get("JARVIS_PRIVATE_RUNTIME", ""))
     if (
         not path.is_absolute()
@@ -72,6 +74,7 @@ class LocalModelProvider(AssistantProvider):
             "LANG",
             "LC_ALL",
             "CUDA_VISIBLE_DEVICES",
+            # Only the user-owned child should open this local file or directory.
             "JARVIS_PRIVATE_WEIGHTS",
         }
         env = {k: v for k, v in os.environ.items() if k.upper() in allowed}

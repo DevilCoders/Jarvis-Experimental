@@ -1,3 +1,5 @@
+# Local-only inference workspace, including custom code and unknown weight formats.
+/private-ai/
 .venv/
 node_modules/
 dist/

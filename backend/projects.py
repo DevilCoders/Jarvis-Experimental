@@ -16,6 +16,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+EXCLUDED = {"node_modules", "__pycache__", "models", "weights", "private-ai"}
 NAME = r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,55}$"
 TEXT = {
     ".py",
@@ -93,10 +94,7 @@ def resolve(root: Path, request: Project):
             len(names) > 10
             or not all(allowed(n) for n in names)
             or Path(names[-1]).suffix.lower() not in TEXT
-            or any(
-                n.lower() in {"node_modules", "__pycache__", "models", "weights"}
-                for n in names
-            )
+            or any(n.lower() in EXCLUDED for n in names)
         ):
             raise HTTPException(422, "Use a supported text file in the project.")
         parts.extend(names)
@@ -170,8 +168,7 @@ def routes(folder: Path):
                 for f in folders
                 if allowed(f)
                 and not (here / f).is_symlink()
-                and f.lower()
-                not in {"node_modules", "__pycache__", "models", "weights"}
+                and f.lower() not in EXCLUDED
                 and not getattr(here / f, "is_junction", lambda: False)()
                 and len(here.relative_to(directory).parts) < 9
             ]

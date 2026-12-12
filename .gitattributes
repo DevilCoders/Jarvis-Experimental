@@ -1,0 +1,3 @@
+# Even a forced Git add must not put local inference files in git archive.
+/private-ai export-ignore
+/private-ai/** export-ignore

@@ -10,6 +10,8 @@ from zipfile import ZipFile
 
 
 def verify(entries: set[str], root: str, suffix: str) -> None:
+    if any("private-ai" in name.lower().split("/") for name in entries):
+        raise ValueError("Private AI files cannot be distributed.")
     required = {
         f"{root}/Jarvis{suffix}",
         f"{root}/resources/app/desktop/main.cjs",
