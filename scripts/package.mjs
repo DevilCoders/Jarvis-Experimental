@@ -61,7 +61,12 @@ console.log(
     overwrite: true,
     prune: false,
     electronVersion: version,
-    download: { cacheRoot: resolve(".cache/electron") },
+    // Reuse the locked Electron package's checksum manifest, as its installer
+    // does. A valid cached binary then needs no follow-up GitHub request.
+    download: {
+      cacheRoot: resolve(".cache/electron"),
+      checksums: JSON.parse(readFileSync("node_modules/electron/checksums.json")),
+    },
     asar: false,
     extraResource: [resolve(".cache/frozen/service")],
   }),
