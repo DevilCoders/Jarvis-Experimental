@@ -99,7 +99,15 @@ The script checks the fingerprint and the detached signature without installing 
 
 ![AI providers panel with model, session key, routing and chat controls](docs/screenshots/sections/Jarvis-providers.png)
 
-**Protect your private model.** Set `JARVIS_PRIVATE_ONLY=1` before launch to disable network inference and model discovery. Keep the executable and weights outside the repository. No upload, conversion or Ollama setup is needed. The [runtime guide](docs/PRIVATE_RUNTIME.md) covers Linux, PowerShell, JSON lines, an adapter and OS-level network isolation. Only run executables you trust.
+### Add your own inference and weights later
+
+On your own computer, use a checkout with cloud sync disabled. After [source setup](docs/DEVELOPMENT.md#set-up-a-checkout) run `npm run private:init` once. Windows PowerShell users can use `npm.cmd` in place of `npm`.
+
+1. Start with `npm run start:private`. You can leave inference unconfigured and use local queries now.
+2. When ready, [verify the Git exclusions](docs/PRIVATE_RUNTIME.md#check-privacy-before-adding-real-files). Put your engine in `private-ai/runtime/` and weights in `private-ai/weights/` inside the project. Edit the two TODOs in the generated `private-ai/runtime/bridge.py` or use your own executable.
+3. Set `entry` and `weights` in the local `private-ai/runtime.json`. Restart with `npm run start:private` and choose **AI providers → Private runtime → Test connection**.
+
+Only the blank [template](examples/private_bridge.py) and [launcher](scripts/private_ai.py) are shared. Your local directory is ignored by Git and excluded from release archives. Avoid force-adding it, syncing the folder or sharing a ZIP of your working copy. See the [runtime and weights guide](docs/PRIVATE_RUNTIME.md) for examples, [packaged app setup](docs/PRIVATE_RUNTIME.md#launch-a-packaged-app) and network isolation.
 
 ![Private-only mode with network AI providers disabled](docs/screenshots/sections/Jarvis-private-only.png)
 
@@ -195,7 +203,7 @@ Disabling a step's query pauses its workflows. Remove it from the workflow befor
 - Speech audio is processed in memory. Up to 100 query turns and state events are kept in the renderer for the session. Clear conversation asks for confirmation and leaves optional encrypted archives intact. The service logs match method and score without query content.
 - Local voice and query actions use an allowlist. No speech or response is evaluated as a shell command. The calculator is built in. Browser launch asks before opening the fixed example.org address in the default browser. Electron has an isolated preload, renderer sandbox and no Node integration in the page.
 - CPU and RAM come from psutil. GPU and VRAM use the first NVIDIA device when nvidia-smi is available. Temperature uses supported CPU sensors. Unsupported readings show N/A. Measurements describe the host running the service, which may be a VM.
-- Project files, checkpoints and exports contain plaintext. Store private weights outside all managed projects, the repository and build outputs. The vault covers only the records you save there. Back up the vault separately and keep the passphrase safe.
+- Project files, checkpoints and exports contain plaintext. Keep private weights in the local checkout’s ignored `private-ai/weights/` folder, separate from Builder projects and build outputs. The vault covers only the records you save there. Back up the vault separately and keep the passphrase safe.
 - External search, configured service checks and Home Assistant lights are explicit operations. Private-only mode blocks all three and limits workers to explicit loopback addresses. The native terminal and executables you configure run with your OS permissions. See [trust boundaries](docs/WORKBENCH.md#trust-boundaries).
 
 ## Speech and provider extensions

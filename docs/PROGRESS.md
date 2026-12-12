@@ -77,6 +77,7 @@ The workbench uses one saved profile per mission. User review is required for fi
 
 ## v2.1.0
 
+- `npm run private:init` prepares the ignored `private-ai/` folder with editable placeholders for your own inference code and weights. `npm run start:private` starts the app in private-only mode. See [setup](PRIVATE_RUNTIME.md).
 - Configuring your own external inference runtime locks AI selection, discovery and fallback to the private path. It can be added later. No weights are required for installation.
 - Signed WebAssembly plugins run locally on explicit text input. Each instance has bounded memory and execution fuel and no imported functions.
 - Registered workers distribute signed text transformations and host static sites. Continuous deployment watches approved files, stages content-addressed builds, checks live responses and attempts rollback after failure. The [operations guide](OPERATIONS.md) covers setup, testing and recovery.

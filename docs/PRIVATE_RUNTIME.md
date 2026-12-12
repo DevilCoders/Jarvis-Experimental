@@ -2,15 +2,106 @@
 
 [Home](../README.md) · [API](API.md) · [Developer guide](DEVELOPMENT.md) · [Screenshots](GALLERY.md)
 
-**Keep the runtime, weights and their configuration outside the repository and outside synchronized folders.** Your executable loads the model on your machine in whatever format it already supports. J.A.R.V.I.S. has no weight importer, model registry or upload step. It exchanges UTF-8 text with a child process over two local pipes. Only your executable handles private inference. Ollama never receives a model, prompt or fallback request from this path.
+**Use `private-ai/` inside your local J.A.R.V.I.S. project.** You can add your inference engine and weights later. Only your own process loads weights or runs inference. J.A.R.V.I.S. exchanges text with it over local pipes. It has no model upload, conversion, discovery or fallback to Ollama or a hosted provider on this path.
 
-**Adding your runtime later** is supported. Launch with `JARVIS_PRIVATE_ONLY=1` today to leave inference unavailable while keeping local queries and offline tools. When ready, supply your executable path and any local configuration in the launcher. Setting any nonempty `JARVIS_PRIVATE_RUNTIME`, `JARVIS_PRIVATE_ARGS` or `JARVIS_PRIVATE_WEIGHTS` forces the AI service into runtime-only mode for that launch. This also applies if a previously saved HTTP provider was active or the configured executable fails. The optional private-only flag additionally blocks external integrations and limits workers to loopback. Keep that flag set if you want this restriction after removing the runtime settings. No model or adapter installation is performed by J.A.R.V.I.S.
+## Prepare a local workspace
+
+Use a trusted checkout on your own machine with folder sync turned off. Complete [source setup](DEVELOPMENT.md#set-up-a-checkout) first. If you already use the signed desktop package, see [Launch a packaged app](#launch-a-packaged-app) for a shorter setup. Never put real weights in a cloud workspace or an online editor.
+
+From the project root on Linux run the following.
+
+```bash
+npm run private:init
+npm run start:private
+```
+
+On Windows use PowerShell.
+
+```powershell
+npm.cmd run private:init
+npm.cmd run start:private
+```
+
+`private:init` creates the following structure locally. Running it again creates missing files and preserves existing ones. The version on GitHub contains the [launcher](../scripts/private_ai.py) and [blank adapter template](../examples/private_bridge.py). **Edit only the generated copies** inside `private-ai/`.
+
+```text
+Jarvis-Experimental/
+  private-ai/                 local, ignored by Git
+    runtime.json              choose the entry point here
+    runtime/
+      bridge.py               two TODOs for your Python engine
+      private_runtime.py      JSON lines reader and writer
+    weights/                  put your files or model directories here
+```
+
+With an empty `entry`, **AI providers → Private runtime** displays **Awaiting your own runtime**. Local queries and workflows keep working. You can leave the files like this until your engine is ready. This launcher sets `JARVIS_PRIVATE_ONLY=1` even if the configuration is absent. It replaces inherited private runtime variables for that launch. It never searches for a program to run. Use `start:private` each time you want these settings. Ordinary `npm start` and desktop shortcuts do not read `private-ai/runtime.json`.
+
+### Check privacy before adding real files
+
+In a Git checkout run both commands from the project root. The first should print **nothing**. The second should show `!! private-ai/`. If either check fails, resolve the tracking or ignore rules before adding any private files or pushing.
+
+```bash
+git ls-files -- private-ai
+git status --ignored --short -- private-ai
+```
+
+The entire directory is ignored regardless of file extension, including runtime source and configuration. Git archive also excludes it. The desktop packager uses a separate staging directory. Builder projects and static deployments use a separate user profile. Keep the directory at the root shown above, away from `frontend/public`, Builder projects, shared folders and build outputs. Never force-add it, upload your working folder as a ZIP or sync it to a cloud drive. Use the official source archive when sharing the project. Git ignore rules cannot prevent deliberate staging, folder sync, direct copies, or a program with access to your files. Keep an encrypted local backup before replacing your checkout or cleaning ignored files.
+
+## Connect your engine
+
+1. Close J.A.R.V.I.S. Put your code or executable in `private-ai/runtime/`. Put your weight file, shards, tokenizer and configuration under `private-ai/weights/`. Use your own existing format. No particular file extension or library is required.
+2. Choose one option below. Edit `private-ai/runtime.json` locally. Paths are relative to `private-ai/`. Use forward slashes even on Windows. The launcher checks the paths, rejects links and directory traversal, then sets `JARVIS_PRIVATE_WEIGHTS` to the absolute path. Only your engine opens the file or reads the directory contents.
+3. Restart with `npm run start:private` or `npm.cmd run start:private`. Open **AI providers → Private runtime**. Set a short model alias, keep **Local fallback** and choose **Save provider**. **Runtime path configured** means initial validation passed. **Test connection** starts your process, sends `Reply with OK.` and accepts any nonempty text response. Check a known question before enabling any automatic routing. Never enter private paths or weight data into the model ID or prompt.
+
+### Python adapter
+
+Edit the two marked sections of `private-ai/runtime/bridge.py`. In `load_engine(weights)` import your own library and return the engine after loading the provided `Path` once. In `generate(...)` run the engine with the supplied instructions, task and ordered conversation. Return a text string. Replace both `NotImplementedError` lines. The generated `private_runtime.py` handles the pipes. Leave the tracked files in `examples/` unchanged.
+
+For example, if your engine reads several shards from a directory, put them in `private-ai/weights/revision-1/` and use the following configuration.
+
+```json
+{
+  "entry": "runtime/bridge.py",
+  "args": [],
+  "weights": "weights/revision-1"
+}
+```
+
+To point at a single file, change `weights` to a path such as `weights/revision-1/checkpoint.custom`. Use `"weights": "weights"` to pass the entire local weights directory. Resolve sibling files relative to `__file__` or the supplied path. The Python entry uses the interpreter running the launcher, which is the checkout's `.venv` for the npm commands. To use an engine-specific Python environment, invoke `scripts/private_ai.py start` directly with that interpreter.
+
+### Native executable
+
+If your program implements the [version 1 protocol](#protocol-version-1), no Python adapter is required. Put the executable in `private-ai/runtime/` and grant execute permission on Linux with `chmod u+x private-ai/runtime/inference`. Change `entry` to `runtime/inference.exe` on Windows. The optional argument below is illustrative. Use `[]` if your engine starts in pipe mode by default.
+
+```json
+{
+  "entry": "runtime/inference",
+  "args": ["--stdio"],
+  "weights": "weights"
+}
+```
+
+Read `JARVIS_PRIVATE_WEIGHTS` from your process environment. Arguments are passed literally, without a shell or environment variable expansion. Your program controls device selection, memory mapping and the model format. Read a line from stdin, write one JSON reply to stdout and flush. Keep diagnostic messages off stdout.
+
+### Launch a packaged app
+
+The installer and portable binaries contain no private files. Keep the matching source checkout or extracted source archive on your machine for the launcher and templates. This optional helper uses Python 3.12 and the standard library. No npm installation is required for this method. Run the following in the project root with the desktop folder as a sibling. Adjust `--desktop` for your installation. Follow the same editing and verification steps above.
+
+```bash
+python3 scripts/private_ai.py init
+python3 scripts/private_ai.py start --desktop ../Jarvis-linux-x64/Jarvis
+```
+
+```powershell
+python .\scripts\private_ai.py init
+python .\scripts\private_ai.py start --desktop ..\Jarvis-win32-x64\Jarvis.exe
+```
 
 ![Network providers locked while the private runtime is active](screenshots/sections/Jarvis-private-only.png)
 
 ## Start in private-only mode
 
-Set these variables in the process that launches the app. Quit all running copies first. The desktop service inherits the environment at startup. Select **AI providers → Private runtime**, use a non-sensitive model alias, keep **Local fallback** until ready, and choose **Save provider**. **Test connection** sends the literal prompt `Reply with OK.` and accepts any valid nonempty text. An indicator that the path is configured only means the path and argument list passed initial validation.
+If you already maintain a launcher, set the following variables in that process and start the desktop directly. Quit all running copies first. The desktop service inherits the environment at startup. Any nonempty private runtime, arguments or weights variable locks AI to your own process even if a saved HTTP provider was active or the executable fails. `JARVIS_PRIVATE_ONLY=1` additionally blocks external integrations and limits workers to loopback. Keep that flag set to reserve private mode without an executable.
 
 | Environment variable | Purpose |
 | --- | --- |
@@ -19,31 +110,21 @@ Set these variables in the process that launches the app. Quit all running copie
 | `JARVIS_PRIVATE_ARGS` | Optional JSON array of strings for the executable. Defaults to `[]`. Use absolute paths for scripts and configs. There is no shell expansion. Avoid secrets in arguments visible to other processes. |
 | `JARVIS_PRIVATE_WEIGHTS` | Optional local path passed to the child in its environment. Only your engine interprets this value. Omit it if your engine reads its own private configuration. |
 
-### Linux
-
-In the directory where you extracted the package, substitute your own paths and flags. The flag in this example is specific to the example executable.
+For a native executable, these examples set paths from the project root. Supply the actual name of your engine. Set `JARVIS_PRIVATE_ARGS` only if it requires arguments. Omit the runtime and weights variables to leave inference unavailable until later.
 
 ```bash
 export JARVIS_PRIVATE_ONLY=1
-export JARVIS_PRIVATE_RUNTIME="$HOME/private-ai/bin/inference"
-export JARVIS_PRIVATE_ARGS='["--stdio"]'
-export JARVIS_PRIVATE_WEIGHTS="$HOME/private-ai/weights"
-./Jarvis-linux-x64/Jarvis
+export JARVIS_PRIVATE_RUNTIME="$PWD/private-ai/runtime/inference"
+export JARVIS_PRIVATE_WEIGHTS="$PWD/private-ai/weights"
+npm start
 ```
-
-### Windows PowerShell
-
-Use your installed executable path or run the extracted portable copy as below. The variables apply to this PowerShell process and its children.
 
 ```powershell
 $env:JARVIS_PRIVATE_ONLY = '1'
-$env:JARVIS_PRIVATE_RUNTIME = 'D:\PrivateAI\inference.exe'
-$env:JARVIS_PRIVATE_ARGS = '["--stdio"]'
-$env:JARVIS_PRIVATE_WEIGHTS = 'D:\PrivateAI\weights'
-.\Jarvis-win32-x64\Jarvis.exe
+$env:JARVIS_PRIVATE_RUNTIME = Join-Path $PWD 'private-ai/runtime/inference.exe'
+$env:JARVIS_PRIVATE_WEIGHTS = Join-Path $PWD 'private-ai/weights'
+npm.cmd start
 ```
-
-For a source checkout, use `npm start` or `npm.cmd start` as the last command after setup. Environment files are not auto-loaded. Avoid putting private paths in shell scripts tracked in Git.
 
 ## Protocol version 1
 
@@ -68,29 +149,9 @@ A complete response is a single line.
 - The 180-second budget includes launch, model initialization and response time once a request acquires the local inference lock. The line reader limits an output line to about 1 MB. Malformed JSON, EOF, invalid text, cancellation or timeout discards the child so a stale reply cannot be paired with another prompt. A new request starts a new process. Provider saves also stop the child. On normal closure the service closes stdin, allows about one second, then can kill the child. Handle EOF and clean up any workers you create.
 - A failure returns a local error in the AI panel. In the main console it returns the configured local fallback with a notice. There is no retry against another provider.
 
-## Adapt an existing Python engine
-
-The [small standard-library adapter](../examples/private_runtime.py) handles JSON framing and output validation. Copy it beside your local engine **outside this checkout**. An executable already implementing the protocol needs no adapter. For a Python engine, create a local `bridge.py` alongside `private_runtime.py`. Replace the illustrative import and calls with your engine's real interface.
-
-```python
-import os
-
-from private_runtime import serve
-from my_engine import load_local_engine
-
-engine = load_local_engine(os.environ["JARVIS_PRIVATE_WEIGHTS"])
-
-def generate(*, model, task, instructions, messages):
-    if model != "my-model":
-        raise ValueError("Unknown model alias")
-    return engine.generate(system=instructions, messages=messages, mode=task)
-
-serve(generate)
-```
-
-Point `JARVIS_PRIVATE_RUNTIME` at your engine's Python interpreter. Set `JARVIS_PRIVATE_ARGS` to `["-u","/absolute/path/to/bridge.py"]` on Linux or `["-u","D:/PrivateAI/bridge.py"]` on Windows. The interpreter, packages and weights remain under your control. Test the bridge directly by feeding it the sample request first. Confirm that stdout contains only a single JSON reply per input line.
-
 ## Test the integration without any model
+
+Run `npm test` to exercise the generated bridge with a disposable synthetic weight file, validate the ignore and archive rules, and check that initialization preserves edits. The tests create their own temporary directories. They do not use your local `private-ai/` folder.
 
 From a source checkout run `npm run build` and `npm run test:ai`. This starts an isolated temporary service, sends a synthetic request to a test listener on loopback, then connects a separate [test process](../tests/runtime_fixture.py) through the private pipes. It tests context, command priority, cancellation and private-only mode after restart. The fixture echoes metadata for assertions. It performs no inference. `npm test` also checks protocol errors, process reuse, environment filtering, backup isolation and failure without HTTP calls.
 
