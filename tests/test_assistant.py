@@ -121,7 +121,20 @@ class ApplicationTests(unittest.TestCase):
 
     def test_offline_voice_round_trip(self):
         # Exercise the actual installed eSpeak NG library and Vosk acoustic graph.
-        for text in ("what time is it", "show system information"):
+        config = self.client.get("/api/init").json()["config"]
+        for text, expected in (
+            ("what time is it", "what time is it"),
+            ("show system information", "show system information"),
+            ("jarvis run shift two", "jarvis run shift 2"),
+        ):
+            if "shift" in text:
+                # The recognizer must pick up a new command without a restart.
+                config["workflows"] = [
+                    {"id": "shift", "name": "Shift 2", "steps": ["date", "time"]}
+                ]
+                self.assertEqual(
+                    self.client.put("/api/config", json=config).status_code, 200
+                )
             data = self.client.post("/api/speech", json={"text": text})
             self.assertEqual(data.status_code, 200)
             with wave.open(io.BytesIO(data.content)) as audio:
@@ -135,7 +148,8 @@ class ApplicationTests(unittest.TestCase):
             reply = self.client.post(
                 "/api/recognize", content=raw.tobytes() + bytes(16000)
             )
-            self.assertEqual(reply.json()["text"], text)
+            self.assertEqual(reply.json()["text"], expected)
+        self.assertEqual(self.query(expected)["method"], "workflow")
         self.assertEqual(
             self.client.post("/api/recognize", content=b"x").status_code, 422
         )

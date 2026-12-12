@@ -4,7 +4,7 @@ A fullscreen local desktop assistant. The rule engine responds to phrases you re
 
 ![J.A.R.V.I.S. speaking with the live waveform](docs/screenshots/Jarvis-speaking.png)
 
-[Globe in motion](#explore-the-globe) · [Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Daily briefings](docs/screenshots/Jarvis-automation.png) · [Development log](docs/PROGRESS.md)
+[Globe in motion](#explore-the-globe) · [Listening view](docs/screenshots/Jarvis-listening.png) · [Query editor](docs/screenshots/Jarvis-queries.png) · [Daily briefings](docs/screenshots/Jarvis-schedule.png) · [Microphone calibration](docs/screenshots/Jarvis-calibration.png) · [Development log](docs/PROGRESS.md)
 
 ## Downloads
 
@@ -64,7 +64,10 @@ With the application closed, run `npm.cmd run package` to build the ZIP and inst
 1. Allow microphone access once. The desktop app remembers approval. Click the microphone to disconnect or reconnect for the session. A denied or missing device leaves keyboard input available.
 2. Say “Jarvis, what time is it?” and then “Show system information.” Wait for each reply to finish. Say “Stop talking” to interrupt a longer answer. Playback suppresses other commands.
 3. Say “Jarvis, go to sleep” and “Jarvis, wake up” to pause and resume. Sleep keeps the mic open for wake detection. Muting disconnects it. In Settings, choose continuous listening or require “Jarvis” at the start of each voice request. Typed input works in both modes.
-4. Adjust mic sensitivity, noise threshold and end-of-speech silence for your room. A headset helps with acoustic echo. Choose voice, speaking rate and volume separately. The app captures up to 20 seconds per utterance. Recognition accuracy varies with speech, noise and the installed vocabulary.
+4. With the mic connected and the assistant idle, open **Settings → Calibrate microphone**. Stay quiet for two seconds. The app samples sound levels locally with command recognition suspended, then suggests a noise threshold. Choose **Save settings** to apply it or close the panel to discard it. Recalibrate after changing mic sensitivity. A headset helps with acoustic echo.
+5. Adjust end-of-speech silence, voice, speaking rate and volume as needed. The app captures up to 20 seconds per utterance. Accuracy varies with speech, noise and the installed vocabulary.
+
+With the included English model you can say “Jarvis, run shift two” for a workflow named **Shift 2**. The command grammar handles standalone numbers from 0 to 99 and reads longer or zero-padded numbers digit by digit. It also recognizes initials such as CPU, GPU and USB spoken letter by letter. Explicitly registered phrases take precedence over generated variants. The assistant refreshes its vocabulary after edits. Free transcription remains available for unrecognized speech.
 
 The waveform uses microphone and playback samples, with RMS amplitude and spectrum data from Web Audio. It settles to a flat line in silence. The audio layer uses the display animation clock.
 
@@ -99,12 +102,12 @@ Variables include `{time}`, `{date}`, `{cpu}`, `{ram}`, `{available}` (GB), `{gp
 
 ## Custom workflows and automation
 
-1. Open **Custom Workflows → New workflow** and name it “Morning briefing”.
-2. Choose a first query such as today's date. Use **Add step** for time and system status. Use the arrows to reorder up to eight steps, then save.
+1. Select **Custom Workflows → Morning template** for the date, time and system status at 08:00 local time. This opens a draft for review. The shortcut appears when those three default steps are enabled and there's no existing Morning briefing. You can also choose **New workflow** to start from any saved read-only query.
+2. Use **Add step** and the arrows to arrange up to eight steps. Set the time, choose **Daily**, **Weekdays**, **Weekends** or individual days, then save. Use **Clear schedule** for manual runs only.
 3. Choose **Run** or say “Jarvis, run morning briefing”. The assistant reads the combined answers in order with fresh values. Only plain replies and system information are eligible. Workflows cannot dispatch actions, launch applications or call other workflows.
-4. Under **Automation**, choose **Schedule**, enter a local daily time and save. Clear the schedule to return to manual operation. Each scheduled slot can run once across restarts. The app must be open, awake, connected to the local service and idle during the scheduled minute. Missed briefings are skipped. Speech settings apply.
+4. Under **Automation**, use **Schedule** to change the time or days. **Pause** and **Resume** control scheduled delivery only. The app must be open, awake, connected to the local service and idle during the scheduled minute. Missed briefings are skipped. Each scheduled slot can run once across restarts. Speech settings apply.
 
-Disabling a step's query pauses its workflows. Remove it from the workflow before deleting it or assigning a different action. Full backups can restore schedules, so review imports before confirming replacement. Query-only exports omit workflows.
+Disabling a step's query pauses its workflows. Remove it from the workflow before deleting it or assigning a different action. Full backups include days and pause settings. Older daily schedules continue to run every day. Review imports before confirming replacement. Query-only exports omit workflows.
 
 ## Storage and trust
 
@@ -133,11 +136,13 @@ The Python suite checks matching, storage, validation, origin restrictions, WebS
 
 With `npm run serve` running in another terminal, `npm run test:globe` checks both rendering paths in a WebGL2-capable Chromium, including camera controls, a city coordinate and changes in red pixel intensity.
 
-On Linux, packaging creates an unpacked, unsigned build at `release/Jarvis-linux-x64/Jarvis`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
+On Linux, packaging creates an unpacked, unsigned build at `release/Jarvis-linux-x64/Jarvis` and a distributable `release/Jarvis-linux-x64.tar.gz`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
 
 ```bash
 JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" npm run test:ui
 JARVIS_BINARY="$PWD/release/Jarvis-linux-x64/Jarvis" npm run test:desktop
 ```
+
+Both platforms validate their archives and write `release/SHA256SUMS`. The [Desktop release workflow](https://github.com/DevilCoders/Jarvis-Experimental/actions/workflows/release.yml) builds Linux and Windows x64 on code pushes to `master`, or manually via **Run workflow**. The two artifacts are available for seven days. It tests the service extracted from the Linux archive and Windows ZIP, then installs, launches and removes the Windows app. A pushed version tag such as `v0.3.0` must match `package.json`. After both jobs pass, the release job rechecks the transferred files against each platform's checksums and attaches them to a draft for publication.
 
 Automated tests use synthetic microphone input. Verify real-world acoustics and device permissions on your computer. The packages are unsigned. See [development progress](docs/PROGRESS.md). Before redistribution, review third-party licenses and source obligations, particularly eSpeak NG (GPL), Vosk and its English speech model, Electron/Chromium, and the bundled fonts. Geographic data comes from Natural Earth via world-atlas.

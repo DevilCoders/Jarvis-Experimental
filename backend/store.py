@@ -117,9 +117,7 @@ class Store:
             )
             enabled = {r.id for r in config.rules if r.enabled}
             for flow in config.workflows:
-                if flow.daily != now.strftime("%H:%M") or not enabled.issuperset(
-                    flow.steps
-                ):
+                if not flow.due(now) or not enabled.issuperset(flow.steps):
                     continue
                 cursor = db.execute(
                     "INSERT INTO schedule VALUES (?, ?) ON CONFLICT(id) DO UPDATE "

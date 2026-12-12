@@ -109,11 +109,18 @@ try {
   }
   console.log("PASS hands-free commands, playback, stop, silence and automatic return");
   await button("Preferences").click();
+  await button("Calibrate microphone").click();
+  await page.getByText(/Measuring background noise/).waitFor();
+  assert.equal(await button("Save settings").isEnabled(), false);
+  await page.getByText(/Suggested threshold 0.006/).waitFor({ timeout: 8000 });
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/calibration.png" });
   await page.getByLabel("Spoken responses").uncheck();
   await page.getByLabel("Development mode").check();
   await button("Save settings").click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Preferences" }).click();
+  assert.equal(await page.getByLabel(/Noise threshold/).inputValue(), "0.006");
+  console.log("PASS local microphone calibration and saved threshold");
   await page.getByLabel("Listening mode").selectOption("wake");
   await button("Save settings").click();
   await dialog.waitFor({ state: "hidden" });
@@ -163,6 +170,15 @@ try {
     .waitFor();
   console.log("PASS fallback, settings, sleep/wake, edit, backup, restore, restart persistence");
   await button("Custom Workflows").click();
+  await button("Morning template").click();
+  assert.equal(await page.getByLabel("Workflow name").inputValue(), "Morning briefing");
+  assert.equal(await page.getByLabel("Step 3").inputValue(), "system_status");
+  await button("Weekdays").click();
+  assert.equal(await button("Sun").getAttribute("aria-pressed"), "false");
+  await button("Sat").click();
+  assert.equal(await button("Sat").getAttribute("aria-pressed"), "true");
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/schedule.png" });
+  await button("Cancel").click();
   await button("New workflow").click();
   await page.getByLabel("Workflow name").fill("Morning briefing");
   await page.getByLabel("Step 1").selectOption("time");
@@ -184,21 +200,44 @@ try {
   await page.getByLabel("Daily time").fill(localTime);
   await button("Save workflow").click();
   await page.getByText("Daily · " + localTime, { exact: false }).waitFor();
+  await button("Schedule").click();
+  await button("Weekdays").click();
+  await button("Save workflow").click();
+  await page.getByText("Weekdays · " + localTime, { exact: false }).waitFor();
+  await button("Pause schedule for Morning briefing").click();
+  await button("Resume schedule for Morning briefing").waitFor();
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/workflow.png" });
   await close();
   await page.reload();
   await state("LISTENING");
-  await cmd("Jarvis, run morning briefing");
+  await page.evaluate(() => window.utter("jarvis run morning briefing"));
   await page
     .locator(".chat")
     .getByText(/Today is .+ The time is/)
-    .waitFor();
+    .waitFor({ timeout: 15000 });
+  await button("Automation").click();
+  await page.getByText("Paused · Weekdays", { exact: false }).waitFor();
+  await button("Schedule").click();
+  await button("Daily").click();
+  // Use the browser's real local clock and leave time for the five-second polling loop.
+  await page.waitForFunction(() => new Date().getSeconds() < 45);
+  const now = await page.evaluate(() => new Date().toTimeString().slice(0, 5));
+  await page.getByLabel("Daily time").fill(now);
+  await button("Save workflow").click();
+  await button("Resume schedule for Morning briefing").click();
+  await page
+    .locator(".chat")
+    .getByText(/Daily · Morning briefing/)
+    .waitFor({ timeout: 12000 });
+  await close();
   await button("Custom Workflows").click();
   await button("Delete Morning briefing").click();
   await button("Confirm delete").click();
   await page.getByText(/Try a morning briefing/).waitFor();
   await close();
-  console.log("PASS create, reorder, run, schedule, reload and delete a workflow");
+  console.log(
+    "PASS template, reorder, pause, spoken workflow, reload, resume, scheduled delivery and delete",
+  );
   await button("Open calculator").click();
   for (const key of ["2", "×", "7", "="]) await button(key).click();
   assert.equal(await dialog.locator("output").innerText(), "14");

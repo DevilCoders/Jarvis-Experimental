@@ -81,6 +81,33 @@ class WorkflowTests(unittest.TestCase):
             self.assertIsNone(self.client.post("/api/schedule", json={}).json())
 
     def test_old_configuration_remains_readable(self):
+        self.assertEqual(self.save(), 200)
+        old = Store(self.db).load().workflows[0]
+        self.assertEqual(old.days, list(range(7)))
+        self.assertFalse(old.schedule_paused)
         del self.config["workflows"]
         self.assertEqual(self.save(), 200)
         self.assertEqual(Store(self.db).load().workflows, [])
+
+    def test_selected_days_and_schedule_only_pause(self):
+        friday = datetime(2026, 1, 2, 8, 15)
+        self.flow.update(days=[6, 4], schedule_paused=True)
+        self.assertEqual(self.save(), 200)
+        self.assertIsNone(Store(self.db).claim_due(friday))
+        manual = self.client.post("/api/query", json={"text": "run daily briefing"})
+        self.assertEqual(manual.json()["method"], "workflow")
+        self.flow["schedule_paused"] = False
+        self.assertEqual(self.save(), 200)
+        store = Store(self.db)
+        self.assertEqual(store.load().workflows[0].days, [4, 6])
+        self.assertIsNotNone(store.claim_due(friday))
+        self.assertIsNone(store.claim_due(friday + timedelta(days=1)))
+        self.assertIsNotNone(store.claim_due(friday + timedelta(days=2)))
+        self.assertIsNone(store.claim_due(friday + timedelta(days=3)))
+
+    def test_invalid_days_cannot_overwrite_saved_workflows(self):
+        self.assertEqual(self.save(), 200)
+        for days in ([], [1, 1], [-1], [7], [True], ["1"]):
+            self.flow["days"] = days
+            self.assertEqual(self.save(), 422)
+        self.assertEqual(Store(self.db).load().workflows[0].days, list(range(7)))

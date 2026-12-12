@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { AudioBus } from "../services/audio";
 import {
   Download,
   Upload,
@@ -390,15 +391,38 @@ export function QueryEditor({ boot, save }: { boot: Boot; save: SaveConfig }) {
 
 export function Preferences({
   boot,
+  bus,
   save,
   close,
 }: {
   boot: Boot;
+  bus: AudioBus;
   save: SaveConfig;
   close: () => void;
 }) {
   const [cfg, set] = useState(boot.config.settings),
     [error, setError] = useState("");
+  const [measuring, setMeasuring] = useState(false);
+  const [notice, setNotice] = useState("");
+  const measurement = useRef<AbortController | null>(null);
+  useEffect(() => () => measurement.current?.abort(), []);
+  async function calibrate() {
+    const controller = new AbortController();
+    measurement.current = controller;
+    setMeasuring(true);
+    setNotice("");
+    setError("");
+    try {
+      const threshold = await bus.calibrate(cfg.gain, controller.signal);
+      set((current) => ({ ...current, threshold }));
+      setNotice("Suggested threshold " + threshold + ". Save settings to apply.");
+    } catch (e) {
+      if (!controller.signal.aborted) setError(String(e));
+    } finally {
+      measurement.current = null;
+      setMeasuring(false);
+    }
+  }
   const ranges = [
     ["gain", "Mic sensitivity", 0.5, 4, 0.1],
     ["threshold", "Noise threshold", 0.002, 0.15, 0.001],
@@ -411,6 +435,7 @@ export function Preferences({
       className="edit"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (measuring) return;
         try {
           await save({ ...boot.config, settings: cfg });
           close();
@@ -451,6 +476,7 @@ export function Preferences({
             {label} · {cfg[k]}
             <input
               type="range"
+              disabled={measuring && (k === "gain" || k === "threshold")}
               min={min}
               max={max}
               step={step}
@@ -475,6 +501,16 @@ export function Preferences({
           />{" "}
           Development mode
         </label>
+        <div className="wide tools calibration">
+          <button type="button" disabled={measuring} onClick={() => void calibrate()}>
+            Calibrate microphone
+          </button>
+          <small role="status">
+            {measuring
+              ? "Measuring background noise… Stay quiet for two seconds."
+              : notice || "Stay quiet for two seconds to set the noise threshold for this room."}
+          </small>
+        </div>
         <label className="wide">
           Fallback response
           <textarea
@@ -491,7 +527,7 @@ export function Preferences({
       </small>
       {error && <p role="alert">{error}</p>}
       <div className="tools">
-        <button className="primary">
+        <button className="primary" disabled={measuring}>
           <Check />
           Save settings
         </button>

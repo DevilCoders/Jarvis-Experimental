@@ -10,7 +10,7 @@ from pathlib import Path
 import espeakng_loader
 import vosk
 
-from ..providers.rule_based import normalize, without_name
+from .commands import vocabulary
 
 MODELS = Path(__file__).resolve().parents[2] / ".cache" / "assets"
 VOICES = ["en-us", "en", "en-us+m3", "en-us+f3", "es", "de", "fr", "it", "hi"]
@@ -28,6 +28,9 @@ class Recognizer:
         self.lock = threading.Lock()
         self.language = None
         self.model = None
+        self.phrases: list[str] | None = None
+        self.grammar = ""
+        self.commands: dict[str, str] = {}
 
     def transcribe(self, audio: bytes, language: str, phrases: list[str]) -> str:
         if language not in languages():
@@ -39,19 +42,17 @@ class Recognizer:
                 except Exception as exc:
                     raise ValueError("Invalid local speech model") from exc
                 self.language = language
+                self.phrases = None
             # Dynamic grammar is supported by small Vosk models with a lookahead graph.
             # Accept a constrained hypothesis only if the whole phrase is registered.
             graph = MODELS / f"model-{language}" / "graph/HCLr.fst"
             if graph.exists() and phrases and len(phrases) <= 1500:
-                known = {normalize(p) for p in phrases}
-                vocabulary = sorted(
-                    known
-                    | {"jarvis " + p for p in known if "jarvis" not in p}
-                    | {"jarvis", "[unk]"}
-                )
-                constrained = vosk.KaldiRecognizer(
-                    self.model, 16000, json.dumps(vocabulary)
-                )
+                if self.phrases != phrases:
+                    self.grammar, self.commands = vocabulary(
+                        phrases, language, self.model.vosk_model_find_word
+                    )
+                    self.phrases = phrases.copy()
+                constrained = vosk.KaldiRecognizer(self.model, 16000, self.grammar)
                 # Small acoustic differences (including between OS voice builds)
                 # can put an incomplete phrase just ahead of a complete command.
                 constrained.SetMaxAlternatives(5)
@@ -63,10 +64,8 @@ class Recognizer:
                         text = candidate["text"]
                         if best - candidate.get("confidence", 0) > 1.0:
                             break
-                        if "[unk]" not in text and (
-                            text in known or without_name(text) in known
-                        ):
-                            return text
+                        if text in self.commands:
+                            return self.commands[text]
             decoder = vosk.KaldiRecognizer(self.model, 16000)
             decoder.AcceptWaveform(audio)
             return json.loads(decoder.FinalResult())["text"]

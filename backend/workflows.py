@@ -1,6 +1,7 @@
 """Read-only workflows compose registered answers, without dispatching actions."""
 
 import random
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -18,6 +19,24 @@ class Workflow(BaseModel):
         min_length=1, max_length=8
     )
     daily: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    days: list[Annotated[int, Field(strict=True, ge=0, le=6)]] = Field(
+        default_factory=lambda: list(range(7)), min_length=1, max_length=7
+    )
+    schedule_paused: bool = False
+
+    @field_validator("days")
+    @classmethod
+    def unique_days(cls, days):
+        if len(set(days)) != len(days):
+            raise ValueError("Choose each day only once")
+        return sorted(days)
+
+    def due(self, now: datetime) -> bool:
+        return (
+            not self.schedule_paused
+            and now.weekday() in self.days
+            and self.daily == now.strftime("%H:%M")
+        )
 
     @field_validator("name")
     @classmethod

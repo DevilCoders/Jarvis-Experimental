@@ -1,9 +1,33 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Clock3, Play, Plus, Save, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Clock3,
+  Pause,
+  Play,
+  Plus,
+  Save,
+  Sunrise,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { Config, Briefing } from "../services/api";
 import type { SaveConfig } from "./Tools";
 
 type Props = { config: Config; save: SaveConfig; run: (name: string) => void; schedule: boolean };
+
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const patterns = {
+  Daily: [0, 1, 2, 3, 4, 5, 6],
+  Weekdays: [0, 1, 2, 3, 4],
+  Weekends: [5, 6],
+};
+function repeatLabel(selected: number[]) {
+  return (
+    Object.entries(patterns).find(([, list]) => String(list) === String(selected))?.[0] ??
+    selected.map((index) => days[index]).join(" ")
+  );
+}
 
 export function Workflows({ config, save, run, schedule }: Props) {
   const [edit, setEdit] = useState<Briefing>();
@@ -12,6 +36,20 @@ export function Workflows({ config, save, run, schedule }: Props) {
   const [error, setError] = useState("");
   const rules = config.rules.filter((r) => !r.action || r.action === "get_system_info");
   const choices = rules.filter((r) => r.enabled);
+  const morning = ["date", "time", "system_status"];
+  const canSuggest =
+    morning.every((id) => choices.some((r) => r.id === id)) &&
+    !config.workflows.some((w) => w.name.toLowerCase() === "morning briefing");
+  function create(template: boolean) {
+    change({
+      id: crypto.randomUUID(),
+      name: template ? "Morning briefing" : "",
+      steps: template ? morning : [choices[0].id],
+      daily: template ? "08:00" : null,
+      days: patterns.Daily,
+      schedule_paused: false,
+    });
+  }
   function change(item?: Briefing) {
     setEdit(item);
     setError("");
@@ -44,7 +82,7 @@ export function Workflows({ config, save, run, schedule }: Props) {
     <section className="briefings">
       <p>
         {schedule
-          ? "Schedule daily briefings in local time. J.A.R.V.I.S. must be open, awake and idle during the scheduled minute."
+          ? "Schedules use local time. Keep J.A.R.V.I.S. open, awake and idle during the scheduled minute. Pausing a schedule keeps manual and voice runs available."
           : "Combine up to eight saved answers. Say “Jarvis, run” followed by the workflow name. Steps read replies only."}
       </p>
       {error && <p role="alert">{error}</p>}
@@ -75,6 +113,54 @@ export function Workflows({ config, save, run, schedule }: Props) {
               />
             </label>
           </div>
+          {edit.daily && (
+            <fieldset className="repeat">
+              <legend>Repeat · local time</legend>
+              <div className="presets">
+                {Object.entries(patterns).map(([name, list]) => (
+                  <button
+                    type="button"
+                    key={name}
+                    aria-pressed={repeatLabel(edit.days) === name}
+                    onClick={() => setEdit({ ...edit, days: list })}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <div className="days">
+                {days.map((label, index) => {
+                  const chosen = edit.days.includes(index);
+                  return (
+                    <button
+                      type="button"
+                      key={label}
+                      aria-pressed={chosen}
+                      disabled={chosen && edit.days.length === 1}
+                      onClick={() =>
+                        setEdit({
+                          ...edit,
+                          days: chosen
+                            ? edit.days.filter((d) => d !== index)
+                            : [...edit.days, index].sort(),
+                        })
+                      }
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={edit.schedule_paused}
+                  onChange={(e) => setEdit({ ...edit, schedule_paused: e.target.checked })}
+                />{" "}
+                Pause schedule
+              </label>
+            </fieldset>
+          )}
           {edit.steps.map((id, i) => (
             <div className="tools" key={i}>
               <span>{i + 1}</span>
@@ -141,7 +227,12 @@ export function Workflows({ config, save, run, schedule }: Props) {
               Add step
             </button>
             {edit.daily && (
-              <button type="button" onClick={() => setEdit({ ...edit, daily: null })}>
+              <button
+                type="button"
+                onClick={() =>
+                  setEdit({ ...edit, daily: null, schedule_paused: false, days: patterns.Daily })
+                }
+              >
                 Clear schedule
               </button>
             )}
@@ -163,12 +254,15 @@ export function Workflows({ config, save, run, schedule }: Props) {
       ) : (
         <>
           <div className="tools">
+            {canSuggest && (
+              <button disabled={pending} onClick={() => create(true)}>
+                <Sunrise /> Morning template
+              </button>
+            )}
             <button
               className="primary"
-              disabled={!choices.length}
-              onClick={() =>
-                change({ id: crypto.randomUUID(), name: "", steps: [choices[0].id], daily: null })
-              }
+              disabled={pending || !choices.length}
+              onClick={() => create(false)}
             >
               <Plus />
               New workflow
@@ -183,11 +277,16 @@ export function Workflows({ config, save, run, schedule }: Props) {
             return (
               <div key={flow.id} className="rule">
                 <Clock3 />
-                <button className="ruleName" onClick={() => change(flow)}>
+                <button className="ruleName" disabled={pending} onClick={() => change(flow)}>
                   {flow.name}
                   <small>
-                    {paused ? "Paused" : flow.daily ? "Daily · " + flow.daily : "Manual"} /{" "}
-                    {flow.steps.length} steps
+                    {paused
+                      ? "Step disabled · "
+                      : flow.daily && flow.schedule_paused
+                        ? "Paused · "
+                        : ""}
+                    {flow.daily ? repeatLabel(flow.days) + " · " + flow.daily : "Manual"} /{" "}
+                    {flow.steps.length} {flow.steps.length === 1 ? "step" : "steps"}
                   </small>
                 </button>
                 {deleting === flow.id ? (
@@ -199,12 +298,33 @@ export function Workflows({ config, save, run, schedule }: Props) {
                   </>
                 ) : (
                   <>
-                    <button onClick={() => change(flow)}>{schedule ? "Schedule" : "Edit"}</button>
-                    <button disabled={paused} onClick={() => run(flow.name)}>
+                    {flow.daily && (
+                      <button
+                        disabled={pending}
+                        aria-label={
+                          (flow.schedule_paused ? "Resume schedule for " : "Pause schedule for ") +
+                          flow.name
+                        }
+                        onClick={() =>
+                          void commit(flow.id, { ...flow, schedule_paused: !flow.schedule_paused })
+                        }
+                      >
+                        {flow.schedule_paused ? <Play /> : <Pause />}
+                        {flow.schedule_paused ? "Resume" : "Pause"}
+                      </button>
+                    )}
+                    <button disabled={pending} onClick={() => change(flow)}>
+                      {schedule ? "Schedule" : "Edit"}
+                    </button>
+                    <button disabled={pending || paused} onClick={() => run(flow.name)}>
                       <Play />
                       Run
                     </button>
-                    <button aria-label={"Delete " + flow.name} onClick={() => confirm(flow.id)}>
+                    <button
+                      disabled={pending}
+                      aria-label={"Delete " + flow.name}
+                      onClick={() => confirm(flow.id)}
+                    >
                       <Trash2 />
                     </button>
                   </>

@@ -1123,6 +1123,48 @@ textarea {
 .briefings button:disabled {
   opacity: 0.5;
 }
+.repeat {
+  margin: 0 0 1.2em;
+  padding: 0.8em;
+  border: 1px solid #145675;
+  min-width: 0;
+}
+.repeat legend {
+  color: var(--cyan);
+  padding: 0 0.45em;
+}
+.repeat .days,
+.repeat .presets {
+  display: grid;
+  gap: 0.35em;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 0.7em;
+}
+.repeat .presets {
+  grid-template-columns: repeat(3, 1fr);
+}
+.repeat button {
+  justify-content: center;
+  padding-inline: 0;
+  color: #87b3c5;
+}
+.repeat [aria-pressed="true"] {
+  color: #c4fbff;
+  border-color: #04bbd9;
+  background: #024053;
+  box-shadow: inset 0 -2px #1ceeff;
+}
+@media (max-width: 500px) {
+  .repeat {
+    font-size: 0.88em;
+  }
+  .repeat .days {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .briefings .rule .ruleName {
+    flex-basis: 80%;
+  }
+}
 .earth {
   pointer-events: auto;
   cursor: grab;

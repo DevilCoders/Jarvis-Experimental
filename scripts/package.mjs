@@ -71,3 +71,4 @@ if (windows)
   execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/package-windows.ps1"], {
     stdio: "inherit",
   });
+execFileSync(python, ["scripts/distribute.py"], { stdio: "inherit" });

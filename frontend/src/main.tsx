@@ -371,17 +371,25 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!config?.workflows.some((w) => w.daily)) return;
+    const scheduled = config?.workflows.filter((w) => w.daily && !w.schedule_paused);
+    if (!scheduled?.length) return;
     let disposed = false,
       pending = false;
     const idleForBriefing = () =>
       session.connected &&
+      !bus.calibrating &&
       !session.asleep &&
       (bus.state === "LISTENING" || bus.state === "STANDBY");
     async function check() {
       const now = new Date();
       const time = pad(now.getHours()) + ":" + pad(now.getMinutes());
-      if (pending || !idleForBriefing() || !config?.workflows.some((w) => w.daily === time)) return;
+      const day = (now.getDay() + 6) % 7;
+      if (
+        pending ||
+        !idleForBriefing() ||
+        !scheduled?.some((w) => w.daily === time && w.days.includes(day))
+      )
+        return;
       pending = true;
       try {
         const due = await api<{ name: string; reply: Reply } | null>("schedule", {});
@@ -681,7 +689,9 @@ function App() {
             />
           )}
           {panel === "Queries" && <QueryEditor boot={boot} save={save} />}
-          {panel === "Settings" && <Preferences boot={boot} save={save} close={() => open()} />}
+          {panel === "Settings" && (
+            <Preferences boot={boot} bus={bus} save={save} close={() => open()} />
+          )}
           {panel === "Calculator" && <Calculator />}
           {panel === "Memory" && (
             <>

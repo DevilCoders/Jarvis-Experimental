@@ -19,6 +19,7 @@ export class AudioBus {
   private playingText = "";
   private micMeter?: AnalyserNode;
   private speakerMeter?: AnalyserNode;
+  private sampleNoise?: (level?: number) => void;
   settings!: Settings;
   state: State = "INITIALIZING";
   onState = (_state: State) => {};
@@ -31,6 +32,42 @@ export class AudioBus {
   }
   get active() {
     return !!this.stream;
+  }
+  get calibrating() {
+    return !!this.sampleNoise;
+  }
+  // Collect only signal levels, never PCM, while the user measures room noise.
+  async calibrate(gain: number, signal: AbortSignal): Promise<number> {
+    if (!this.active || this.calibrating || !["LISTENING", "STANDBY"].includes(this.state))
+      throw Error("Connect the microphone and wait until J.A.R.V.I.S. is idle.");
+    this.reset();
+    const levels: number[] = [];
+    const cancel = () => this.sampleNoise?.();
+    const timer = window.setTimeout(cancel, 6000);
+    signal.addEventListener("abort", cancel);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        this.sampleNoise = (level) => {
+          if (level === undefined) {
+            reject(Error("Measurement interrupted. Check the microphone and try again."));
+            return;
+          }
+          levels.push(level * gain);
+          if (levels.length === 64) resolve();
+        };
+      });
+      // 64 frames cover 2.048 seconds. Ignore the loudest 10% (brief clicks).
+      levels.sort((a, b) => a - b);
+      const threshold = Math.max(0.006, Math.ceil(levels[57] * 2200) / 1000);
+      if (threshold > 0.15)
+        throw Error("Background noise is too high. Reduce mic sensitivity and try again.");
+      return threshold;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
+      this.sampleNoise = undefined;
+      this.reset();
+    }
   }
   private async context() {
     const ctx = (this.ctx ??= new AudioContext({ sampleRate: 16000 }));
@@ -81,6 +118,7 @@ export class AudioBus {
     }
   }
   disable(message = "Microphone muted") {
+    this.sampleNoise?.();
     this.permissionEpoch++;
     this.epoch++;
     this.stream?.getTracks().forEach((t) => t.stop());
@@ -112,7 +150,12 @@ export class AudioBus {
     const { gain, threshold, silence } = this.settings;
     let sum = 0;
     for (const f of input) sum += f * f;
-    const loud = Math.sqrt(sum / input.length) * gain >= threshold * (interrupt ? 1.6 : 1);
+    const rms = Math.sqrt(sum / input.length);
+    if (this.sampleNoise) {
+      this.sampleNoise(rms);
+      return;
+    }
+    const loud = rms * gain >= threshold * (interrupt ? 1.6 : 1);
     this.chunks.push(input);
     if (!this.started) {
       if (this.chunks.length > 7) this.chunks.shift();
@@ -155,6 +198,7 @@ export class AudioBus {
     }
   }
   stop() {
+    this.sampleNoise?.();
     this.epoch++;
     this.request?.abort();
     this.player?.stop();

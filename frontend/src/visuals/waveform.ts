@@ -4,6 +4,7 @@ export function waveform(canvas: HTMLCanvasElement, bus: AudioBus) {
   const samples = new Float32Array(1024),
     spectrum = new Uint8Array(512);
   let amplitude = 0,
+    previous = 0,
     frame = 0,
     wasFlat = false;
   const tick = (ms: number) => {
@@ -24,7 +25,11 @@ export function waveform(canvas: HTMLCanvasElement, bus: AudioBus) {
       const rms = Math.sqrt(samples.reduce((a, x) => a + x * x, 0) / samples.length);
       if (rms > 0.003) target = Math.min(1, Math.sqrt(rms * 9));
     }
-    amplitude += (target - amplitude) * (target > amplitude ? 0.43 : 0.19);
+    // Keep the rise and decay times consistent on slower graphics hardware.
+    const elapsed = Math.max(0, ms - previous);
+    previous = ms;
+    const smoothing = 1 - Math.exp(-elapsed / (target > amplitude ? 30 : 79));
+    amplitude += (target - amplitude) * smoothing;
     if (amplitude < 0.002) amplitude = 0;
     if (!amplitude && wasFlat) return;
     wasFlat = !amplitude;
