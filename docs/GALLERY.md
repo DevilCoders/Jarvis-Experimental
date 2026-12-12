@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [AI setup](../README.md#connect-ai) · [Private runtime](PRIVATE_RUNTIME.md) · [Developer guide](DEVELOPMENT.md)
 
-These 42 screenshots show the running v2.0.0 UI with temporary test profiles. The voice examples use a simulated microphone with real local speech processing. The private configuration uses a protocol fixture. The code and debug prompts are unsent examples. The [globe recording](screenshots/Jarvis-globe.webp) shows the earlier Three.js animation in motion.
+These 45 screenshots show the running v2.1.0 UI with temporary test profiles. The voice examples use a simulated microphone with real local speech processing. The private configuration uses a protocol fixture. The code and debug prompts are unsent examples. The [globe recording](screenshots/Jarvis-globe.webp) shows the earlier Three.js animation in motion.
 
 [Dashboard and voice](#dashboard-and-voice) · [AI and development](#ai-and-development) · [Queries and scheduling](#queries-and-scheduling) · [Tools and session](#tools-and-session)
 
@@ -72,13 +72,13 @@ Choose a full endpoint and either OpenAI Chat Completions or a simple JSON reque
 
 ### Private runtime
 
-The process receives text locally. This example opts into unmatched typed prompts while voice remains local.
+The panel shows **Awaiting your own runtime** until you provide an executable. Saved queries still work. In this example, only unmatched typed prompts are opted into automatic routing when inference becomes available.
 
 ![Private runtime](screenshots/sections/Jarvis-private.png)
 
 ### Private-only mode
 
-JARVIS_PRIVATE_ONLY=1 locks all HTTP providers, including local Ollama and Custom API.
+`JARVIS_PRIVATE_ONLY=1` locks all HTTP providers, including local Ollama and Custom API. This screenshot uses a local test process to show how the panel looks once a path is configured.
 
 ![Private-only mode](screenshots/sections/Jarvis-private-only.png)
 
@@ -171,6 +171,26 @@ Review up to 100 timestamped assistant state transitions in the renderer.
 ![Logs](screenshots/sections/Jarvis-logs.png)
 
 ## Workbench
+
+### Executable plugins
+
+Run a signed WebAssembly transform against explicit local text.
+
+![Executable text plugin](screenshots/workbench/Jarvis-executable.png)
+
+### Continuous deployment
+
+Two loopback workers have activated the same reviewed site revision. The coordinator is watching for saved changes.
+
+![Verified deployment](screenshots/workbench/Jarvis-deployment.png)
+
+### Distributed plugin jobs
+
+Three lines are processed across two worker processes and returned in the original order.
+
+![Distributed batch](screenshots/workbench/Jarvis-batch.png)
+
+See [operations](OPERATIONS.md) for executable signing, publisher trust, worker startup, automatic deployments and rollback.
 
 ### Tool launcher
 

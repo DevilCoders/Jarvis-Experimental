@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. workbench
 
-[Setup](../README.md) · [Screenshots](GALLERY.md) · [Service API](API.md) · [Developer guide](DEVELOPMENT.md) · [Private runtime](PRIVATE_RUNTIME.md)
+[Setup](../README.md) · [Deployments and executable plugins](OPERATIONS.md) · [Screenshots](GALLERY.md) · [Service API](API.md) · [Developer guide](DEVELOPMENT.md) · [Private runtime](PRIVATE_RUNTIME.md)
 
 ## A first session
 
@@ -93,7 +93,7 @@ node scripts/sign-plugin.mjs keygen "$HOME/jarvis-publisher.key"
 node scripts/sign-plugin.mjs sign "$HOME/jarvis-publisher.key" examples/checklists.json "$HOME/checklists.signed.json"
 ```
 
-The manifest contains an ID, display name, numeric three-part version, description and 1–30 unique normalized phrase/reply pairs. The signer covers the exact UTF-8 manifest bytes. The envelope contains Base64 fields `payload`, `public_key` and `signature`. Confirm the SHA-256 fingerprint of the raw public key through a trusted channel before installation. The app verifies the signature on inspection, install and reads. An installed ID is pinned to one key until removal. Same-key replacement is explicit and permits downgrades. There are up to 32 packs. Conflicting phrases across plugins resolve to the last enabled ID in sorted order. Plugins cannot run code, use tools, interpolate templates or override saved queries and workflows.
+The manifest contains an ID, display name, numeric three-part version, description and 1–30 unique normalized phrase/reply pairs. The signer covers the exact UTF-8 manifest bytes. The envelope contains Base64 fields `payload`, `public_key` and `signature`. Confirm the SHA-256 fingerprint of the raw public key through a trusted channel before installation. The app verifies the signature on inspection, install and reads. An installed ID is pinned to one key until removal. Same-key replacement is explicit and permits downgrades. There are up to 32 packs. Conflicting phrases across plugins resolve to the last enabled ID in sorted order. Fixed phrases cannot run code, use tools, interpolate templates or override saved queries and workflows. A pack can also contain a [WebAssembly transform](OPERATIONS.md#webassembly-contract), which can run only through explicit plugin or batch requests. An executable-only pack can omit commands.
 
 ## Local API
 

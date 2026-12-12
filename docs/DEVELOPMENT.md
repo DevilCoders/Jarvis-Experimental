@@ -56,6 +56,10 @@ Both installers create `.venv`, install [requirements.txt](../requirements.txt),
 
 See [Workbench implementation and operation](WORKBENCH.md) for the editor, encrypted vault, terminal, task board, role orchestration, evaluation, monitoring and extension APIs. The renderer uses [signals.ts](../frontend/src/services/signals.ts) for sample counting and [Constellation.tsx](../frontend/src/visuals/Constellation.tsx) for graph projection.
 
+### Worker and plugin architecture
+
+[Operations](OPERATIONS.md) documents the separate worker process, authenticated control API, release checks, rollback rules, publisher trust and bounded WebAssembly ABI. The coordinator stores the latest deployment per site in `deployments.db`. The external worker keeps staged content and active pointers in its own `releases.db`. Neither database is a query backup. Keep worker data outside the repository.
+
 ## Command pipeline
 
 ```mermaid
@@ -128,7 +132,7 @@ Run the build first. Use an isolated profile and synthetic text. No paid keys, p
 | `npm test` | Python matching, validation, storage, workflow scheduling, microphone transcription from synthesized WAV, provider protocols, private process errors, adapter framing and signing. |
 | `npm run test:ui` | Temporary service, simulated microphone, speech interruption, calibration, sleep/wake, query editing and restore, restart, workflow scheduling, calculator and layout. |
 | `npm run test:ai` | Browser plus loopback HTTP listener and a real private fixture process. Exercises session credentials, history, cancellation, recovery, local precedence and private lock after restart. |
-| `npm run test:station` | Node 24, Chromium and private fixture. Checks the vault, graphs, tasks, research, plugins, profile experiments, project edits, rollback, automation, missions, privacy and alerts. |
+| `npm run test:station` | Node 24, Chromium and private fixture. Checks the vault, graphs, tasks, research, plugins, profile experiments, project edits, rollback, automation, missions, privacy, alerts, two independent worker processes, live site checks, rollback and distributed WebAssembly transforms. |
 | `npm run test:desktop` | Isolated Electron profile, sandbox, microphone permission paths, service startup, a typed query and an approved PTY echo. Uses a simulated device and headless Linux window. |
 | `npm run test:globe` | Start `npm run serve` separately. Uses WebGL2-capable Chromium to test both projections, focus, motion, red pulses and city labeling. |
 | `.\tests\windows.ps1` | On a disposable Windows machine after packaging, checks portable signatures, UI, providers, silent setup, installed desktop and uninstall. Avoid using an existing installation. |
@@ -152,10 +156,10 @@ Use the section filenames unchanged. The six top-level `test:ui` captures map fr
 ## Packaging and releases
 
 1. Close the app. Run `npm run package` on Linux x64 with OpenSSL 3 or `npm.cmd run package` on Windows x64 with Inno Setup 6 and Windows SDK SignTool. Each build checks types, compiles the UI and uses a fresh staging directory containing three desktop scripts, the native x64 PTY dependency for the current host and minimal metadata.
-2. [package.mjs](../scripts/package.mjs) verifies and extracts only the pinned speech files into a separate directory. PyInstaller collects Vosk, eSpeak NG, WebSockets, compiled UI, default queries and the English speech assets. Electron Packager copies this frozen service alongside the shell. Keep private model files outside the source tree, caches, UI public directory and build outputs.
+2. [package.mjs](../scripts/package.mjs) verifies and extracts only the pinned speech files into a separate directory. PyInstaller includes the platform library located by Wasmtime, then collects Vosk, eSpeak NG, WebSockets, compiled UI, default queries and the English speech assets. Electron Packager copies this frozen service alongside the shell. Keep private model files outside the source tree, caches, UI public directory and build outputs.
 3. [distribute.py](../scripts/distribute.py) verifies the package version, entrypoints, speech files and archives, then writes SHA256SUMS. Linux creates `release/Jarvis-linux-x64.tar.gz` with a detached signature. Windows creates `release/Jarvis-windows-x64.zip` and `release/Jarvis-Setup-x64.exe` with detached signatures. SignTool embeds Authenticode signatures in the app, service, installer and uninstaller.
 4. Each platform generates a fresh self-signed RSA-3072 key, uses SHA-256 and publishes a PEM certificate. The Linux key passes through a pipe. Windows creates a non-exportable key in the current user store and removes it in a finally block. There is no timestamp service or trust-store installation. [Verify fingerprints and signatures](../README.md#verify-a-self-signed-download) independently.
-5. Code pushes to master and manual workflow dispatches run both native packaging jobs. README and docs-only changes skip branch builds. For a release, update package.json and its lockfile together, review tracked paths with `git ls-files` and verify the build. A pushed tag matching the version, such as `v0.4.0`, triggers both jobs and a draft upload. The workflow rechecks checksums, certificates and detached signatures before uploading. The source archive includes tracked files. Never commit credentials or model weights.
+5. Code pushes to master and manual workflow dispatches run both native packaging jobs. README and docs-only changes skip branch builds. For a release, update package.json and its lockfile together, review tracked paths with `git ls-files` and verify the build. A pushed tag matching the version, such as `v2.1.0`, triggers both jobs and a draft upload. The workflow rechecks checksums, certificates and detached signatures before uploading. The source archive includes tracked files. Never commit credentials or model weights.
 6. Review the draft, compare certificate fingerprints, publish release notes with exact download links and check each public asset. CI artifacts expire after seven days. Use GitHub Releases for permanent distribution. Review dependency licenses, including eSpeak NG, Chromium, Vosk, fonts and map data, before redistribution.
 
 ## Extension checklist and troubleshooting

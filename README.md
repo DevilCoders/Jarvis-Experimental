@@ -6,9 +6,13 @@ A desktop assistant for **Linux x64** and **Windows x64**. Use voice commands, e
 
 ![Listening with the interactive Earth, live metrics and command console](docs/screenshots/Jarvis-listening.png)
 
-[Downloads](#downloads) · [Connect AI](#connect-ai) · [Private runtime](docs/PRIVATE_RUNTIME.md) · [Queries](#program-the-assistant) · [Workflows](#custom-workflows-and-automation) · [Workbench](docs/WORKBENCH.md) · [42 screenshots](docs/GALLERY.md) · [Developer guide](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Progress](docs/PROGRESS.md)
+[Downloads](#downloads) · [Connect AI](#connect-ai) · [Private runtime](docs/PRIVATE_RUNTIME.md) · [Queries](#program-the-assistant) · [Workflows](#custom-workflows-and-automation) · [Workbench](docs/WORKBENCH.md) · [45 screenshots](docs/GALLERY.md) · [Developer guide](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Progress](docs/PROGRESS.md)
 
-## Using v2.0.0
+## Using v2.1.0
+
+**Private AI uses only your own inference executable.** You can add it later. Set `JARVIS_PRIVATE_ONLY=1` to reserve this mode before you have a runtime. Setting `JARVIS_PRIVATE_RUNTIME` at startup automatically locks AI requests to that executable, even when the path is invalid. No Ollama request, discovery, import or fallback is part of private inference. Standard profiles remain available separately when launched without private settings.
+
+[Deployment and worker setup](docs/OPERATIONS.md) · [Executable plugin development](docs/OPERATIONS.md#author-a-plugin)
 
 Press **Ctrl+K** or use the magnifying glass by the clock to find a tool. Try a complete local session with the [workbench guide](docs/WORKBENCH.md).
 
@@ -17,6 +21,10 @@ Press **Ctrl+K** or use the magnifying glass by the clock to find a tool. Try a 
 3. Create an encrypted vault under **Memory → Encrypted memory**. Track project deadlines on **Task board**. Search saved sources with **Research**, including text extracted by optional local OCR.
 4. Save an AI profile to use **Mission control**. Each role sends a separate request to that same profile. Review code proposals in Builder. Use **Private runtime → Inference lab** to compare aliases locally.
 5. Turn briefings into multi-step plans under **Custom Workflows → Visual automation**. Enable **Alerts** for sustained resource pressure. Switch the dashboard from Earth to a live query, memory or mission graph with the view menu.
+6. Install a signed WebAssembly text tool under **Plugins**. Choose **Run locally** or distribute explicitly supplied text under **Deployments → Plugin batch**.
+7. Register trusted workers. Use **Builder → Deploy site** to review selected web files and destinations, publish once or enable continuous deployment. Workers stage and verify each revision. Pause the watch or restore the previous release from **Deployments**.
+
+![Verified deployment to two registered workers](docs/screenshots/workbench/Jarvis-deployment.png)
 
 [![Find tools by name or purpose](docs/screenshots/workbench/Jarvis-launcher.png)](docs/WORKBENCH.md)
 
@@ -76,7 +84,7 @@ The script checks the fingerprint and the detached signature without installing 
 
 ## Connect AI
 
-1. Open **AI providers** on the left. Choose a provider and confirm the model ID. Available models depend on your account or local runtime. You can edit the default IDs.
+1. For a standard session, open **AI providers** on the left. Choose a provider and confirm the model ID. Available models depend on your account or local runtime. You can edit the default IDs.
 2. Enter a key in the masked field if required, or set the corresponding environment variable before launching the app. A key entered in the UI lasts for this backend session only. Choose **Save provider** to activate the profile. The green dot marks the saved selection.
 3. **Test connection** sends one real short request. Hosted requests can incur charges. Use **Ask**, **Code** or **Debug** and click **Send** or press Ctrl+Enter. **Stop** cancels the local wait. A remote provider may already have processed the prompt.
 4. Keep **Unmatched requests → Local fallback** for manual use. Opt into unmatched typed prompts if desired. The third option also permits unmatched voice transcripts. Raw audio stays local. The subtitle on the main dashboard shows automatic routing when enabled.
@@ -188,7 +196,7 @@ Disabling a step's query pauses its workflows. Remove it from the workflow befor
 - Local voice and query actions use an allowlist. No speech or response is evaluated as a shell command. The calculator is built in. Browser launch asks before opening the fixed example.org address in the default browser. Electron has an isolated preload, renderer sandbox and no Node integration in the page.
 - CPU and RAM come from psutil. GPU and VRAM use the first NVIDIA device when nvidia-smi is available. Temperature uses supported CPU sensors. Unsupported readings show N/A. Measurements describe the host running the service, which may be a VM.
 - Project files, checkpoints and exports contain plaintext. Store private weights outside all managed projects, the repository and build outputs. The vault covers only the records you save there. Back up the vault separately and keep the passphrase safe.
-- External search, configured service checks and Home Assistant lights are explicit operations. Private-only mode blocks all three. The native terminal and executables you configure run with your OS permissions. See [trust boundaries](docs/WORKBENCH.md#trust-boundaries).
+- External search, configured service checks and Home Assistant lights are explicit operations. Private-only mode blocks all three and limits workers to explicit loopback addresses. The native terminal and executables you configure run with your OS permissions. See [trust boundaries](docs/WORKBENCH.md#trust-boundaries).
 
 ## Speech and provider extensions
 

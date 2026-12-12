@@ -2,7 +2,9 @@
 
 [Home](../README.md) · [API](API.md) · [Developer guide](DEVELOPMENT.md) · [Screenshots](GALLERY.md)
 
-**Keep the runtime, weights and their configuration outside the repository and outside synchronized folders.** Your executable loads the model on your machine in whatever format it already supports. J.A.R.V.I.S. has no weight importer, model registry or upload step. It exchanges UTF-8 text with a child process over two local pipes. This route has no dependency on Ollama, any cloud service or a particular model library.
+**Keep the runtime, weights and their configuration outside the repository and outside synchronized folders.** Your executable loads the model on your machine in whatever format it already supports. J.A.R.V.I.S. has no weight importer, model registry or upload step. It exchanges UTF-8 text with a child process over two local pipes. Only your executable handles private inference. Ollama never receives a model, prompt or fallback request from this path.
+
+**Adding your runtime later** is supported. Launch with `JARVIS_PRIVATE_ONLY=1` today to leave inference unavailable while keeping local queries and offline tools. When ready, supply your executable path and any local configuration in the launcher. Setting any nonempty `JARVIS_PRIVATE_RUNTIME`, `JARVIS_PRIVATE_ARGS` or `JARVIS_PRIVATE_WEIGHTS` forces the AI service into runtime-only mode for that launch. This also applies if a previously saved HTTP provider was active or the configured executable fails. The optional private-only flag additionally blocks external integrations and limits workers to loopback. Keep that flag set if you want this restriction after removing the runtime settings. No model or adapter installation is performed by J.A.R.V.I.S.
 
 ![Network providers locked while the private runtime is active](screenshots/sections/Jarvis-private-only.png)
 

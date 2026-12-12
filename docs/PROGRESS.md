@@ -73,4 +73,11 @@ The following are source milestones on master. The combined release target is v2
 | 1.9.0 | Encrypted project tasks, deadlines and keyboard launcher |
 | 2.0.0 | Sustained resource alerts, recovery notices, session timeline and snoozing |
 
-The workbench uses one saved profile per mission. User review is required for file changes and terminal access. Research is limited to supplied documents and an explicit external browser search. Plugins are declarative text packs. No remote-control server, distributed workers, autonomous deployment, model training, public plugin marketplace or third-party executable plugins are included. The private runtime stays external. Hosted services, optional CLI engines, real hardware, multiple displays and physical devices require testing on the target installation.
+The workbench uses one saved profile per mission. User review is required for file changes and terminal access. Research is limited to supplied documents and an explicit external browser search. In v2.0.0, plugins were limited to declarative text packs. The private runtime stays external. Hosted services, optional CLI engines, real hardware, multiple displays and physical devices require testing on the target installation.
+
+## v2.1.0
+
+- Configuring your own external inference runtime locks AI selection, discovery and fallback to the private path. It can be added later. No weights are required for installation.
+- Signed WebAssembly plugins run locally on explicit text input. Each instance has bounded memory and execution fuel and no imported functions.
+- Registered workers distribute signed text transformations and host static sites. Continuous deployment watches approved files, stages content-addressed builds, checks live responses and attempts rollback after failure. The [operations guide](OPERATIONS.md) covers setup, testing and recovery.
+- Distribution remains Linux x64 and Windows x64. No private model, generic remote shell, arbitrary native plugin loader, training service or public marketplace is included.

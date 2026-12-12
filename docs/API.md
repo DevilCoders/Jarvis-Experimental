@@ -18,7 +18,7 @@ curl -fsS -H 'X-Jarvis: 1' -H 'Content-Type: application/json' \
   --data '{"text":"what time is it"}' http://127.0.0.1:3210/api/query
 ```
 
-[Workbench routes and objects](WORKBENCH.md#local-api) cover projects, plugins, encrypted storage, research, infrastructure, audit and automation. [Inference lab](PRIVATE_RUNTIME.md#inference-lab) extends the private request format.
+[Worker and plugin endpoints](OPERATIONS.md#developer-api) cover rollout review, publishing, rollback and executable batches. [Workbench routes and objects](WORKBENCH.md#local-api) cover projects, plugins, encrypted storage, research, infrastructure, audit and automation. [Inference lab](PRIVATE_RUNTIME.md#inference-lab) extends the private request format.
 
 ## Routes
 
@@ -66,7 +66,7 @@ Metrics include `cpu` and `ram` percentages, `available` in GiB rounded to one d
 
 ## Provider configuration
 
-Provider IDs are `codex`, `claude`, `ollama`, `custom` and `private`. Init and successful settings writes expose `active`, `routing`, `profiles` keyed by ID, `credentials` keyed by ID with values `none`, `session` or `environment`, and booleans `private_only` and `runtime_configured`. The API omits credential values, private paths and runtime arguments.
+Provider IDs are `codex`, `claude`, `ollama`, `custom` and `private`. Init and successful settings writes expose `active`, `routing`, `profiles` keyed by ID, `credentials` keyed by ID with values `none`, `session` or `environment`, and booleans `private_only`, `runtime_only` and `runtime_configured`. In runtime-only sessions the AI service exposes only the private credential status, rejects HTTP provider selection and refuses model discovery. The API omits credential values, private paths and runtime arguments.
 
 Example settings for **a local HTTP test service**. Save the exact model and endpoint your service supports. This selects the profile without contacting its endpoint.
 
