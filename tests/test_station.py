@@ -27,7 +27,11 @@ class Workbench(unittest.TestCase):
     def test_vault_compare_and_swap(self):
         self.assertIsNone(self.client.get("/api/vault").json())
         data = {
-            "version": 1, "revision": 0, "salt": "0" * 32, "nonce": "1" * 24, "ciphertext": "A" * 64
+            "version": 1,
+            "revision": 0,
+            "salt": "0" * 32,
+            "nonce": "1" * 24,
+            "ciphertext": "A" * 64,
         }
         self.assertEqual(self.client.post("/api/vault", json=data).json(), 1)
         self.assertEqual(self.client.post("/api/vault", json=data).status_code, 409)

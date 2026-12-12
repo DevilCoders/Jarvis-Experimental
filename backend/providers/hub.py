@@ -94,6 +94,7 @@ class PastMessage(BaseModel):
 
 class Ask(BaseModel):
     provider: Provider
+    target: Profile | None = None
     text: str = Field(min_length=1, max_length=32000)
     task: Task = "chat"
     history: list[PastMessage] = Field(default_factory=list, max_length=6)
@@ -169,6 +170,10 @@ class AIHub:
         if provider != self.config.active:
             raise ProviderError("Save the selected provider before sending a prompt.")
         profile = self.config.profiles[provider]
+        if request.target is not None and request.target != profile:
+            raise ProviderError(
+                "Provider profile changed. Review the destination and try again."
+            )
         key = self.credential(provider)[0]
         if not key and (provider in ("claude", "codex") or profile.endpoint == CLOUD):
             raise ProviderError(

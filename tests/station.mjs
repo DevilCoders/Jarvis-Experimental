@@ -139,6 +139,13 @@ try {
   await panel.frameLocator("iframe").getByText("Mission control").waitFor();
   await close();
   console.log("PASS Monaco project, diff, checkpoint, restoration and sandbox preview");
+  await open("Mission control");
+  await fill("Mission objective", "Check a sample function");
+  await click("Start 5 requests · private");
+  await panel.getByText("Engineering · done").first().waitFor();
+  assert.equal(await panel.locator("details").count(), 5);
+  await close();
+  console.log("PASS multi-stage private mission");
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

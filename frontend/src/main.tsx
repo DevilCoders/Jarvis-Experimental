@@ -42,6 +42,8 @@ import { Workflows } from "./panels/Workflows";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
 import { Builder } from "./panels/Builder";
+import { Missions } from "./panels/Missions";
+import { useMissions } from "./services/missions";
 import { archive } from "./services/vault";
 import { Hologram, Reactor } from "./visuals/Hologram";
 import {
@@ -248,6 +250,8 @@ function Footer() {
 }
 
 function App() {
+  const missions = useMissions();
+  const running = missions.filter((j) => j.state === "running").length;
   const [bus] = useState(() => new AudioBus());
   const [state, setState] = useState<State>("INITIALIZING");
   const [boot, setBoot] = useState<Boot>(),
@@ -676,6 +680,10 @@ function App() {
         </div>
         <aside className="right">
           <HudPanel title="Active tasks" icon={ListChecks} variant="tasks">
+            <button onClick={() => open("Missions")}>
+              <ListChecks />
+              Mission control {running ? "· " + running + " active" : ""}
+            </button>
             <div>
               <CircleDot />
               {busy
@@ -768,6 +776,7 @@ function App() {
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
+          {panel === "Missions" && <Missions ai={boot.ai} configure={() => open("AI providers")} />}
           {panel === "Terminal" && (
             <Suspense fallback={<p>Loading terminal…</p>}>
               <Terminal />
