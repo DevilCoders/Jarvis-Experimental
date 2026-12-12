@@ -1,6 +1,6 @@
 import { python, windows } from "../scripts/platform.mjs";
 import { once } from "node:events";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -182,6 +182,26 @@ try {
   await panel.getByLabel("Filter processes").waitFor();
   await shot("infrastructure");
   await close();
+  const keyfile = path.join(dir, "example.key"),
+    pack = path.join(dir, "plugin.json");
+  execFileSync(process.execPath, ["scripts/sign-plugin.mjs", "keygen", keyfile]);
+  execFileSync(process.execPath, [
+    "scripts/sign-plugin.mjs",
+    "sign",
+    keyfile,
+    "examples/checklists.json",
+    pack,
+  ]);
+  await open("System Control");
+  await click("Plugins");
+  await panel.getByLabel("Inspect a signed pack").setInputFiles(pack);
+  await click("Trust key and install");
+  await b("Disable").waitFor();
+  await shot("plugins");
+  await click("Disable");
+  await b("Enable").waitFor();
+  await close();
+  console.log("PASS plugin review, installation and deactivation");
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

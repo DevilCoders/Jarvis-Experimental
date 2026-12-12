@@ -1,0 +1,16 @@
+{
+  "id": "local.checklists",
+  "name": "Launch checklists",
+  "description": "Two offline reminders for desktop releases.",
+  "version": "1.0.0",
+  "commands": [
+    {
+      "phrase": "recite release checklist",
+      "reply": "Run the suite, inspect the package, then verify checksums and signatures."
+    },
+    {
+      "phrase": "recite install checklist",
+      "reply": "Use a fresh profile. Test microphone access, saved queries and clean removal."
+    }
+  ]
+}

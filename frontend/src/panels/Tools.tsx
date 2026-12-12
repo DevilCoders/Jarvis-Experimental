@@ -24,6 +24,7 @@ import {
 } from "../services/api";
 
 export type Panel =
+  | "Plugins"
   | "Knowledge"
   | "Builder"
   | "Missions"

@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import fleet, projects, scratch, vault
+from . import extensions, fleet, projects, scratch, vault
 from .providers.base import AssistantProvider
 from .providers.custom_api import Provider, ProviderError, installed_models
 from .providers.hub import AIHub, Ask, Selection
@@ -77,6 +77,8 @@ def create_app(
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     host = origin.split("://")[1]
+    registry = extensions.Registry(store.path)
+    app.include_router(registry.router)
     app.include_router(vault.routes(store.path))
     app.include_router(projects.routes(folder))
     app.include_router(fleet.routes(folder, hub.private_only, transport))
@@ -194,6 +196,16 @@ def create_app(
             if command == flow.trigger:
                 return flow.brief(config.rules, context["variables"])
         answer = await engine.generate_response(message.text, context)
+        if answer["method"] == "fallback" and answer["action"] is None:
+            hit = (await run_in_threadpool(registry.commands)).get(command)
+            if hit:
+                return {
+                    "method": "plugin",
+                    "action": None,
+                    "response": hit[1],
+                    "match": hit[0],
+                    "score": 1,
+                }
         route = hub.config.routing
         if (
             answer["method"] == "fallback"
@@ -254,6 +266,7 @@ def create_app(
             phrases = [p for r in config.rules if r.enabled for p in r.patterns]
             if config.settings.recognition == "whisper":
                 return {"text": await run_in_threadpool(engines.transcribe, raw)}
+            phrases.extend(await run_in_threadpool(registry.commands))
             phrases.extend(flow.trigger for flow in config.workflows)
             prefix = config.settings.wake_phrase.lower()
             if prefix != "jarvis":

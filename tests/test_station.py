@@ -1,4 +1,6 @@
+import base64
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -7,6 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
@@ -36,6 +39,47 @@ class Workbench(unittest.TestCase):
                 },
             )
             self.assertEqual(result.status_code, 422)
+
+    def test_plugins(self):
+        def sign():
+            key = Ed25519PrivateKey.generate()
+            manifest = json.loads(Path("examples/checklists.json").read_text())
+            manifest["commands"].append({"phrase": "hello", "reply": "Override"})
+            data = json.dumps(manifest).encode()
+            encode = lambda b: base64.b64encode(b).decode()
+            return {
+                "public_key": encode(key.public_key().public_bytes_raw()),
+                "payload": encode(data),
+                "signature": encode(key.sign(data)),
+            }
+
+        pack = sign()
+
+        def install(item):
+            fp = self.client.post("/api/plugins/inspect", json=item).json()[
+                "fingerprint"
+            ]
+            return self.client.post("/api/plugins/install?fingerprint=" + fp, json=item)
+
+        self.assertEqual(
+            self.client.post(
+                "/api/plugins/inspect", json=pack | {"payload": "AAAA"}
+            ).status_code,
+            422,
+        )
+        self.assertEqual(install(pack).status_code, 200)
+        self.assertEqual(install(sign()).status_code, 409)
+        query = lambda phrase: self.client.post(
+            "/api/query", json={"text": phrase}
+        ).json()
+        self.assertNotEqual(query("hello")["response"], "Override")
+        self.assertEqual(query("recite release checklist")["method"], "plugin")
+        for action in ["disable", "uninstall"]:
+            self.client.post(
+                "/api/plugins/manage", json={"id": "local.checklists", "action": action}
+            )
+            self.assertEqual(query("recite release checklist")["method"], "fallback")
+        self.assertEqual(self.client.get("/api/plugins").json(), [])
 
     def test_isolated_sql(self):
         run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})

@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
+import { Plugins } from "./panels/Plugins";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
 import { Fleet, recordMetrics } from "./panels/Fleet";
@@ -781,6 +782,7 @@ function App() {
           {panel === "Settings" && (
             <Preferences boot={boot} bus={bus} save={save} close={() => open()} />
           )}
+          {panel === "Plugins" && <Plugins />}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
@@ -822,6 +824,7 @@ function App() {
               {metricLines(metrics)}
               <div className="tools">
                 <button onClick={() => open("Infrastructure")}>Infrastructure</button>
+                <button onClick={() => open("Plugins")}>Plugins</button>
               </div>
               <p>{metrics.available} GB available memory</p>
               <p>
