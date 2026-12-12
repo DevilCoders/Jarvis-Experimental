@@ -119,6 +119,10 @@ try {
     for (const key of ["7", "×", "8", "="]) await choose(key);
     await shot("calculator");
     await close();
+    await open("System Control");
+    await choose("Lighting");
+    await shot("lighting");
+    await close();
     await open("Web Search");
     await dialog.getByLabel("Search terms").fill("Python documentation");
     await shot("search");

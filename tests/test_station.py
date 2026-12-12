@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
@@ -80,6 +81,75 @@ class Workbench(unittest.TestCase):
             )
             self.assertEqual(query("recite release checklist")["method"], "fallback")
         self.assertEqual(self.client.get("/api/plugins").json(), [])
+
+    def test_research(self):
+        for value in (
+            b"not a PNG",
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + b"\xff" * 40,
+        ):
+            self.assertEqual(
+                self.client.post(
+                    "/api/research/ocr",
+                    content=value,
+                    headers={"Content-Type": "application/octet-stream"},
+                ).status_code,
+                422,
+            )
+
+    def test_configured_services(self):
+        calls = []
+
+        def handle(r):
+            calls.append(r)
+            return httpx.Response(200, json={"state": "on"})
+
+        url = "http://127.0.0.1:3210"
+        for locked in ["1", "0"]:
+            with (
+                patch.dict(
+                    os.environ,
+                    JARVIS_HA_URL="https://home.example",
+                    JARVIS_HA_TOKEN="test-only",
+                    JARVIS_HA_LIGHTS="light.desk",
+                    JARVIS_MONITORS='[{"name":"lab","lat":11,"lon":43,"endpoint":"https://lab.example/health"}]',
+                    JARVIS_PRIVATE_ONLY=locked,
+                ),
+                TestClient(
+                    create_app(self.home, url, transport=httpx.MockTransport(handle)),
+                    base_url=url,
+                    headers={"X-Jarvis": "1", "Origin": url},
+                ) as c,
+            ):
+                states = c.post("/api/home/status")
+                status = c.post("/api/fleet/check")
+                self.assertEqual(
+                    c.post(
+                        "/api/home/light",
+                        json={"entity": "light.other", "action": "turn_on"},
+                    ).status_code,
+                    403,
+                )
+                if locked == "1":
+                    self.assertEqual(states.status_code, 403)
+                    self.assertEqual(status.status_code, 403)
+                    self.assertFalse(calls)
+                    continue
+                self.assertEqual(states.json(), {"light.desk": "on"})
+                self.assertEqual(status.json()[0]["status"], 200)
+                self.assertNotIn("endpoint", status.json()[0])
+                self.assertNotIn("Authorization", calls[-1].headers)
+                self.assertEqual(
+                    c.post(
+                        "/api/home/light",
+                        json={"entity": "light.desk", "action": "turn_off"},
+                    ).status_code,
+                    200,
+                )
+                self.assertEqual(
+                    str(calls[-1].url),
+                    "https://home.example/api/services/light/turn_off",
+                )
+                self.assertEqual(calls[-1].headers["Authorization"], "Bearer test-only")
 
     def test_isolated_sql(self):
         run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})

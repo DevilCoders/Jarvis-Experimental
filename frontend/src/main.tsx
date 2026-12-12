@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
 import { WebSearch, Research } from "./panels/Research";
+import { Lights } from "./panels/Lights";
 import { Plugins } from "./panels/Plugins";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
@@ -798,6 +799,7 @@ function App() {
           {panel === "Plugins" && <Plugins />}
           {panel === "Web Search" && <WebSearch locked={boot.ai.private_only} />}
           {panel === "Research" && <Research memory={() => open("Knowledge")} />}
+          {panel === "Lighting" && <Lights locked={boot.ai.private_only} />}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
@@ -840,6 +842,7 @@ function App() {
               <div className="tools">
                 <button onClick={() => open("Infrastructure")}>Infrastructure</button>
                 <button onClick={() => open("Plugins")}>Plugins</button>
+                <button onClick={() => open("Lighting")}>Lighting</button>
                 {window.desktop && (
                   <>
                     <button onClick={() => window.desktop?.display("pin")}>

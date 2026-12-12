@@ -26,6 +26,7 @@ import {
 export type Panel =
   | "Research"
   | "Web Search"
+  | "Lighting"
   | "Plugins"
   | "Knowledge"
   | "Builder"
