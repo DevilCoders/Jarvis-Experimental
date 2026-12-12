@@ -107,6 +107,7 @@ app.whenReady().then(() => {
     : python;
   backend = spawn(exe, [...(app.isPackaged ? [] : ["-m", "backend.main"]), "--port", "0"], {
     cwd: root,
+    windowsHide: true,
     env: { ...process.env, JARVIS_DATA: path.join(app.getPath("userData"), "config") },
     stdio: ["ignore", "pipe", "inherit"],
   });

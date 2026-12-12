@@ -1,3 +1,4 @@
+import { windows } from "../scripts/platform.mjs";
 import { _electron as electron } from "playwright-core";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
@@ -8,11 +9,12 @@ const binary = process.env.JARVIS_BINARY;
 let app;
 try {
   app = await electron.launch({
-    executablePath: binary || path.resolve("node_modules/electron/dist/electron"),
+    executablePath:
+      binary || path.resolve("node_modules/electron/dist", windows ? "electron.exe" : "electron"),
     chromiumSandbox: true,
     args: [
       ...(binary ? [] : ["."]),
-      "--ozone-platform=headless",
+      ...(windows ? [] : ["--ozone-platform=headless"]),
       "--disable-gpu",
       "--use-fake-device-for-media-stream",
       "--user-data-dir=" + dir,
@@ -47,5 +49,5 @@ try {
   );
 } finally {
   await app?.close();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }

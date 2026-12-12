@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
@@ -50,24 +51,24 @@ class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
             )
-            defaults = json.loads(Path(__file__).with_name("defaults.json").read_text())
+            defaults = json.loads(Path(__file__).with_name("defaults.json").read_text(encoding="utf-8"))
             db.execute(
                 "INSERT OR IGNORE INTO config VALUES(1, ?)",
                 (Database(rules=defaults).model_dump_json(),),
             )
 
     def load(self) -> Database:
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             return Database.model_validate_json(
                 db.execute("SELECT payload FROM config WHERE id=1").fetchone()[0]
             )
 
     def save(self, data: Database):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(
                 "UPDATE config SET payload=? WHERE id=1", (data.model_dump_json(),)
             )

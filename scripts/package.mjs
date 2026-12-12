@@ -1,8 +1,12 @@
+import { python, windows } from "./platform.mjs";
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+if (!["linux", "win32"].includes(process.platform) || process.arch !== "x64") {
+  throw Error("Supported package targets are Linux x64 and Windows x64.");
+}
 const stage = ".cache/bundle";
 const meta = JSON.parse(readFileSync("package.json"));
 const version = JSON.parse(readFileSync("node_modules/electron/package.json")).version;
@@ -13,7 +17,7 @@ writeFileSync(
   JSON.stringify({ name: meta.name, version: meta.version, main: meta.main }),
 );
 execFileSync(
-  ".venv/bin/python",
+  python,
   [
     "-m",
     "PyInstaller",
@@ -62,3 +66,8 @@ console.log(
     extraResource: [resolve(".cache/frozen/service")],
   }),
 );
+
+if (windows)
+  execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/package-windows.ps1"], {
+    stdio: "inherit",
+  });

@@ -16,3 +16,5 @@ Voice milestone — compared free transcription with a command grammar. Added a 
 Release verification — repeated installation with npm ci, separated map data from the application bundle, and checked a strict TypeScript build. All seven Python tests passed. The browser suite passed against the source service and the PyInstaller bundle, including spoken interruption, wake-word sleep and resume, restoring a deleted query, and persistence across a service restart. Both the development Electron window and the packaged Linux executable passed the headless smoke test with native Chromium sandboxing, a simulated microphone, and temporary profiles.
 
 Remaining validation — test physical audio input and acoustic echo in the target room. Verify other operating systems, additional speech languages, hardware-specific sensors and signing separately. AI-backed and privileged capabilities remain locked.
+
+Windows packaging — target Windows x64 alongside primary Linux x64. Added native Python launchers, a portable ZIP and a per-user Inno Setup installer. The release workflow checks both targets and verifies installation and removal on a Windows runner. No macOS build is planned.

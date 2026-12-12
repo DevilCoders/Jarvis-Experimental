@@ -52,6 +52,7 @@ def metrics() -> dict:
                 text=True,
                 timeout=1,
                 stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             usage, used, total = map(float, result.split(","))
             data.update(gpu=usage, vram=round(100 * used / total, 1))

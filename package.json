@@ -1,14 +1,14 @@
 {
   "name": "jarvis-experimental",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
     "build": "tsc -p frontend && vite build frontend --outDir ../dist --emptyOutDir",
     "start": "electron .",
-    "serve": ".venv/bin/python -m backend.main",
-    "test": ".venv/bin/python -m unittest discover -s tests -v",
+    "serve": "node scripts/python.mjs -m backend.main",
+    "test": "node scripts/python.mjs -m unittest discover -s tests -v",
     "test:ui": "node tests/ui.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "test:desktop": "node tests/desktop.mjs"

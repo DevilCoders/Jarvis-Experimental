@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -232,7 +233,7 @@ function Footer() {
       <small>
         <Clock uptime />
       </small>
-      <small>J.A.R.V.I.S. &nbsp; / &nbsp; V.0.1.0</small>
+      <small>J.A.R.V.I.S. &nbsp; / &nbsp; V.{version}</small>
     </footer>
   );
 }

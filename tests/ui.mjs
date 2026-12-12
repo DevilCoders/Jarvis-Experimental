@@ -1,3 +1,4 @@
+import { python, windows } from "../scripts/platform.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -12,7 +13,7 @@ let backend, browser;
 async function serve() {
   const packaged = process.env.JARVIS_SERVICE;
   backend = spawn(
-    packaged || ".venv/bin/python",
+    packaged || python,
     [...(packaged ? [] : ["-m", "backend.main"]), "--port", "0"],
     {
       env: { ...process.env, JARVIS_DATA: folder },
@@ -33,7 +34,11 @@ async function shutdown() {
 try {
   let url = await serve();
   browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    executablePath:
+      process.env.CHROMIUM ||
+      (windows
+        ? path.join(process.env.ProgramFiles, "Google/Chrome/Application/chrome.exe")
+        : "/usr/bin/chromium"),
     args: ["--autoplay-policy=no-user-gesture-required"],
   });
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
