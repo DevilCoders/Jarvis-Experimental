@@ -49,3 +49,28 @@ Platform validation — on the Windows Server 2022 runner, exercised portable se
 - Kept profiles outside query backups and credentials out of SQLite. Added a per-launch Electron session token, provider validation, cancellation and a fresh speech-only extraction for release packages.
 - Passed 26 backend tests and [both native packaging jobs](https://github.com/DevilCoders/Jarvis-Experimental/actions/runs/49008682290). The packaged UI tests exercised a local HTTP server and a child process fixture, including cancellation and restart. Hosted provider responses were simulated without account credentials. Physical microphones and user-owned inference engines require separate validation.
 - Added the [gallery](GALLERY.md), [developer guide](DEVELOPMENT.md), [API reference](API.md) and [private runtime integration guide](PRIVATE_RUNTIME.md).
+
+## v0.5.0 through v2.0.0
+
+The following are source milestones on master. The combined release target is v2.0.0. See the [workbench guide](WORKBENCH.md) for the controls and security model.
+
+| Version | Implemented |
+| --- | --- |
+| 0.5.0 | Encrypted project memory, text retrieval, recall controls and portable vault backup |
+| 0.6.0 | Managed projects, Monaco, preview, ZIP export and reviewed checkpoints |
+| 0.7.0 | Approved native shell, Git, test and build presets |
+| 0.8.0 | Role plans, parallel reviews, mission cancellation and transcript export |
+| 0.9.0 | Optional Whisper and Piper bridges, microphone choice, wake phrase and pronunciation settings |
+| 1.0.0 | Mission code proposals, SQL scratchpad, loopback REST tester and project inventory |
+| 1.1.0 | Visual automation, simulation, limits, parallel stages, retries and approvals |
+| 1.2.0 | Process and disk metrics, service markers and infrastructure CLI presets |
+| 1.3.0 | Private model comparisons, explicit sampling, evaluation and timing |
+| 1.4.0 | Ed25519-signed offline phrase packs and publisher-key checks |
+| 1.5.0 | Interactive dashboard graphs, palettes and native display controls |
+| 1.6.0 | Ranked project excerpts, manual web searches and local screenshot OCR |
+| 1.7.0 | Allowlisted Home Assistant lights with user confirmation |
+| 1.8.0 | Privacy view and redacted in-memory service activity |
+| 1.9.0 | Encrypted project tasks, deadlines and keyboard launcher |
+| 2.0.0 | Sustained resource alerts, recovery notices, session timeline and snoozing |
+
+The workbench uses one saved profile per mission. User review is required for file changes and terminal access. Research is limited to supplied documents and an explicit external browser search. Plugins are declarative text packs. No remote-control server, distributed workers, autonomous deployment, model training, public plugin marketplace or third-party executable plugins are included. The private runtime stays external. Hosted services, optional CLI engines, real hardware, multiple displays and physical devices require testing on the target installation.

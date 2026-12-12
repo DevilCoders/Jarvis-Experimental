@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [AI setup](../README.md#connect-ai) · [Private runtime](PRIVATE_RUNTIME.md) · [Developer guide](DEVELOPMENT.md)
 
-These 26 screenshots show the running v0.4.0 UI with temporary test profiles. The voice examples use a simulated microphone with real local speech processing. The private configuration uses a protocol fixture. The code and debug prompts are unsent examples. The [globe recording](screenshots/Jarvis-globe.webp) shows the earlier Three.js animation in motion.
+These 42 screenshots show the running v2.0.0 UI with temporary test profiles. The voice examples use a simulated microphone with real local speech processing. The private configuration uses a protocol fixture. The code and debug prompts are unsent examples. The [globe recording](screenshots/Jarvis-globe.webp) shows the earlier Three.js animation in motion.
 
 [Dashboard and voice](#dashboard-and-voice) · [AI and development](#ai-and-development) · [Queries and scheduling](#queries-and-scheduling) · [Tools and session](#tools-and-session)
 
@@ -170,4 +170,102 @@ Review up to 100 timestamped assistant state transitions in the renderer.
 
 ![Logs](screenshots/sections/Jarvis-logs.png)
 
-Build & Compile, File Management, Web Search, Research, Builder and Terminal appear as locked controls on the dashboard. They have no working panels in this release. See [reproducing the screenshots](DEVELOPMENT.md#reproduce-the-gallery) for the capture commands.
+## Workbench
+
+### Tool launcher
+
+Press Ctrl+K from the dashboard, search by purpose and press Enter.
+
+![Tool launcher](screenshots/workbench/Jarvis-launcher.png)
+
+### Query graph
+
+Rotate the graph to explore enabled commands grouped by category.
+
+![Query graph](screenshots/workbench/Jarvis-constellation.png)
+
+### Encrypted memory
+
+Search project records and review the local relationship graph.
+
+![Encrypted memory](screenshots/workbench/Jarvis-vault.png)
+
+### Task board
+
+Move tasks between Backlog, Active and Done.
+
+![Task board](screenshots/workbench/Jarvis-board.png)
+
+### Local research
+
+Review passages and source titles from an unlocked project.
+
+![Local research](screenshots/workbench/Jarvis-research.png)
+
+### External search
+
+Review the explicit browser handoff. No search was submitted.
+
+![External search](screenshots/sections/Jarvis-search.png)
+
+### Private inference lab
+
+Review aliases, sampling and expected answers before running local benchmarks.
+
+![Private inference lab](screenshots/workbench/Jarvis-lab.png)
+
+### Mission control
+
+Inspect role order and request count before submitting the objective.
+
+![Mission control](screenshots/workbench/Jarvis-missions.png)
+
+### Builder
+
+Edit an HTML project in Monaco and review changes before saving.
+
+![Builder](screenshots/workbench/Jarvis-editor.png)
+
+### Native terminal
+
+Choose a directory and an initial command before granting shell access.
+
+![Native terminal](screenshots/workbench/Jarvis-terminal.png)
+
+### Visual automation
+
+Connect briefing steps, simulate execution and review parallel results.
+
+![Visual automation](screenshots/workbench/Jarvis-pipeline.png)
+
+### Signed plugins
+
+Inspect a verified checklist pack and manage its activation.
+
+![Signed plugins](screenshots/workbench/Jarvis-plugins.png)
+
+### Infrastructure
+
+Inspect host information, recent measurements and command availability.
+
+![Infrastructure](screenshots/workbench/Jarvis-infrastructure.png)
+
+### System alerts
+
+Set thresholds, consecutive samples and snooze behavior.
+
+![System alerts](screenshots/workbench/Jarvis-alerts.png)
+
+### Home Assistant lighting
+
+Configure an allowlist before requesting any states.
+
+![Home Assistant lighting](screenshots/sections/Jarvis-lighting.png)
+
+### Privacy and activity
+
+Inspect credential sources and filter API metadata without exposing request content.
+
+![Privacy and activity](screenshots/workbench/Jarvis-activity.png)
+
+See [reproducing the screenshots](DEVELOPMENT.md#reproduce-the-gallery) for the capture commands.

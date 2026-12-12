@@ -99,3 +99,33 @@ The private adapter never opens an HTTP connection. It passes a limited child en
 **The executable runs with your OS permissions.** Private-only mode controls J.A.R.V.I.S. inference routing. It cannot police a separate executable's network calls, telemetry, caches, subprocesses or logs. For an enforced offline environment, use a trusted runtime with its own remote loading disabled and deny outbound traffic at the OS or container boundary. Keep loopback available for the desktop UI. The built-in browser shortcut separately asks before opening a fixed external web page.
 
 Keep the Model ID field free of paths and secrets. The alias is saved locally. Never paste weights, private credentials or sensitive material into a hosted provider, a GitHub issue or a screenshot. The separate **Custom API** tab can send prompts to a URL you specify. Use **Private runtime** for local pipes.
+
+## Inference lab
+
+Save the **Private runtime** profile and select **Inference lab**. Enter a short alias recognized by your executable. An optional second alias runs the same cases for comparison. Supply one prompt per line, up to 10 prompts. Use a single vertical bar followed by a phrase to check the response by case-insensitive substring. Each experiment starts with an empty message history and omits vault context. Exported JSON contains plaintext prompts and answers.
+
+The local HTTP route `POST /api/ai/ask` accepts this optional extension only for the active private provider. The renderer sends `target` with the exact saved profile to guard against changes while running. Change the example profile to your own alias.
+
+```json
+{
+  "provider": "private",
+  "target": {"model":"my-model","endpoint":"","protocol":"chat"},
+  "text": "What is six times seven?",
+  "experiment": {
+    "alias": "revision-2",
+    "options": {"temperature":0.3,"top_p":0.95,"max_tokens":512,"context":4096}
+  }
+}
+```
+
+The service substitutes the alias for the normal `model` value on the pipe. It adds a top-level `options` object only when sampling was explicitly requested. Alias length is 1–100 ASCII characters, starting with a letter or digit and continuing with letters, digits, dot, underscore or hyphen. Map aliases to an internal allowlist. Keep paths and weight handling entirely inside your runtime.
+
+The original v1 reply remains valid. An engine that actually applied the options and counted its generated tokens may return the additional fields below.
+
+```json
+{"response":"42","output_tokens":1,"options_applied":true}
+```
+
+Temperature is 0–2, top_p is greater than 0 and at most 1, max_tokens is 1–65,536, and context is 256–1,048,576. Enforce the engine's own capacity limits. The minimal Python adapter reads only the original fields. Extend your local copy if your engine supports sampling. Omit options for strict v1 implementations.
+
+Throughput includes request, queue, process startup and inference time. The lab uses a reported positive token count for tokens per second and otherwise shows characters per second. It labels unconfirmed sampling explicitly. It cannot verify whether two aliases actually resolve to different engines. Model data stays under your runtime's control.

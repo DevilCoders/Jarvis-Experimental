@@ -6,7 +6,19 @@ A desktop assistant for **Linux x64** and **Windows x64**. Use voice commands, e
 
 ![Listening with the interactive Earth, live metrics and command console](docs/screenshots/Jarvis-listening.png)
 
-[Downloads](#downloads) · [Connect AI](#connect-ai) · [Private runtime](docs/PRIVATE_RUNTIME.md) · [Queries](#program-the-assistant) · [Workflows](#custom-workflows-and-automation) · [26 screenshots](docs/GALLERY.md) · [Developer guide](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Progress](docs/PROGRESS.md)
+[Downloads](#downloads) · [Connect AI](#connect-ai) · [Private runtime](docs/PRIVATE_RUNTIME.md) · [Queries](#program-the-assistant) · [Workflows](#custom-workflows-and-automation) · [Workbench](docs/WORKBENCH.md) · [42 screenshots](docs/GALLERY.md) · [Developer guide](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Progress](docs/PROGRESS.md)
+
+## Using v2.0.0
+
+Press **Ctrl+K** or use the magnifying glass by the clock to find a tool. Try a complete local session with the [workbench guide](docs/WORKBENCH.md).
+
+1. Open **Builder**, create a web or Python project, edit it and review the diff before saving. Restore a checkpoint, preview static HTML or export project text as a ZIP.
+2. Open **Terminal** to approve a shell in that project. Git and build presets show their initial command. Project scripts run with your account permissions.
+3. Create an encrypted vault under **Memory → Encrypted memory**. Track project deadlines on **Task board**. Search saved sources with **Research**, including text extracted by optional local OCR.
+4. Save an AI profile to use **Mission control**. Each role sends a separate request to that same profile. Review code proposals in Builder. Use **Private runtime → Inference lab** to compare aliases locally.
+5. Turn briefings into multi-step plans under **Custom Workflows → Visual automation**. Enable **Alerts** for sustained resource pressure. Switch the dashboard from Earth to a live query, memory or mission graph with the view menu.
+
+[![Find tools by name or purpose](docs/screenshots/workbench/Jarvis-launcher.png)](docs/WORKBENCH.md)
 
 ## Downloads
 
@@ -171,11 +183,12 @@ Disabling a step's query pauses its workflows. Remove it from the workflow befor
 
 ## Storage and trust
 
-- SQLite stores settings, rules, workflows, schedule claims and separate non-secret provider profiles. In desktop mode it lives under Electron's user data folder in `config/jarvis.db`. In standalone service mode it defaults to `.data/jarvis.db` or the directory given by `JARVIS_DATA`. Desktop and standalone profiles are separate. Delete the `microphone-consent` marker in the desktop profile while the app is closed to reset its permission prompt.
-- Speech audio is processed in memory. Up to 100 query turns and state events are kept in the renderer for the session. Clear conversation asks for confirmation. The service logs match method and score without query content.
-- Only allowlisted actions can execute. No speech or response is evaluated as a shell command. The calculator is built in. Browser launch asks before opening the fixed example.org address in the default browser. Electron has an isolated preload, renderer sandbox and no Node integration in the page.
+- SQLite stores settings, rules, workflows, automation plans, schedule claims, signed plugins, an encrypted vault and separate non-secret provider profiles. In desktop mode it lives under Electron's user data folder in `config/jarvis.db`. In standalone service mode it defaults to `.data/jarvis.db` or the directory given by `JARVIS_DATA`. Desktop and standalone profiles are separate. Delete the `microphone-consent` marker in the desktop profile while the app is closed to reset its permission prompt.
+- Speech audio is processed in memory. Up to 100 query turns and state events are kept in the renderer for the session. Clear conversation asks for confirmation and leaves optional encrypted archives intact. The service logs match method and score without query content.
+- Local voice and query actions use an allowlist. No speech or response is evaluated as a shell command. The calculator is built in. Browser launch asks before opening the fixed example.org address in the default browser. Electron has an isolated preload, renderer sandbox and no Node integration in the page.
 - CPU and RAM come from psutil. GPU and VRAM use the first NVIDIA device when nvidia-smi is available. Temperature uses supported CPU sensors. Unsupported readings show N/A. Measurements describe the host running the service, which may be a VM.
-- Build & Compile, File Management, Web Search, Research, Builder and Terminal are still locked. Code and Debug provide text assistance only.
+- Project files, checkpoints and exports contain plaintext. Store private weights outside all managed projects, the repository and build outputs. The vault covers only the records you save there. Back up the vault separately and keep the passphrase safe.
+- External search, configured service checks and Home Assistant lights are explicit operations. Private-only mode blocks all three. The native terminal and executables you configure run with your OS permissions. See [trust boundaries](docs/WORKBENCH.md#trust-boundaries).
 
 ## Speech and provider extensions
 
@@ -189,6 +202,7 @@ See [Developer guide](docs/DEVELOPMENT.md) for the architecture and extension ch
 npm test
 npm run test:ui
 npm run test:ai
+npm run test:station
 npm run test:desktop
 npm run package
 ```

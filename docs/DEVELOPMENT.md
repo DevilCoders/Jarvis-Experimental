@@ -54,6 +54,8 @@ Both installers create `.venv`, install [requirements.txt](../requirements.txt),
 4. The renderer reads `/api/init`, installs settings on the audio bus and opens the telemetry socket. It requests a fresh sample every two seconds. A disconnect cancels pending console output, enters OFFLINE and retries initialization after 2.5 seconds. The desktop process reports an unexpected service exit.
 5. The backend checks Host, Origin and request headers. CSP restricts normal page connections to the local service. Provider networking happens in Python. The standalone development server lacks the desktop token by default. Keep it private to the development machine.
 
+See [Workbench implementation and operation](WORKBENCH.md) for the editor, encrypted vault, terminal, task board, role orchestration, evaluation, monitoring and extension APIs. The renderer uses [signals.ts](../frontend/src/services/signals.ts) for sample counting and [Constellation.tsx](../frontend/src/visuals/Constellation.tsx) for graph projection.
+
 ## Command pipeline
 
 ```mermaid
@@ -62,7 +64,9 @@ flowchart TD
   B -->|Yes| C[Compose read-only reply]
   B -->|No| D{Enabled query matches?}
   D -->|Yes| E[Expand template and validate action]
-  D -->|No| F{Source opted in and provider current?}
+  D -->|No| P{Enabled signed phrase matches?}
+  P -->|Yes| R[Fixed plugin text]
+  P -->|No| F{Source opted in and provider current?}
   F -->|No| G[Local fallback]
   F -->|Yes| H[Selected AI provider]
   I[Direct AI panel] --> H
@@ -75,7 +79,7 @@ flowchart TD
 
 Normalization case-folds, removes apostrophes, extracts word tokens and collapses whitespace. Workflows use `run <normalized name>` with an optional leading Jarvis. For each enabled rule, compare each pattern. Exact text scores 1, an optional Jarvis address scores 0.99, keyword containment scores 0.9 and fuzzy mode uses SequenceMatcher with a minimum ratio of 0.8. The highest tuple of priority, score and original phrase length wins. Equal tuples preserve list order. A random response is expanded against fresh time and sensor variables.
 
-Only registered query actions in [system.py](../backend/system.py) reach the renderer switch. They cover system information, calculator, browser confirmation, query management, settings, history, clearing with confirmation, sleep, wake and stop. No free-form shell input is accepted. Query testing displays the proposed action without dispatching it. Code and Debug provide text. Build, terminal, file management, research and web search remain locked.
+Only registered query actions in [system.py](../backend/system.py) reach the renderer switch. They cover system information, calculator, browser confirmation, query management, settings, history, clearing with confirmation, sleep, wake and stop. No query or provider can control the native terminal. Query testing displays the proposed action without dispatching it. Code and Debug provide text. Users can explicitly select a mission code block in Builder or start a terminal after desktop approval.
 
 ### AI dispatch and privacy
 
@@ -87,15 +91,17 @@ The service races inference against client disconnect. A cancelled HTTP request 
 
 ## Persistence and compatibility
 
-Desktop profiles use Electron `userData/config/jarvis.db`. Standalone service profiles use `JARVIS_DATA/jarvis.db` or `.data/jarvis.db`. The microphone approval marker sits under desktop userData. Shut down the app before copying the database or removing the marker. The database is local plaintext. Avoid storing secrets in responses, profiles or URLs.
+Desktop profiles use Electron `userData/config/jarvis.db`. Standalone service profiles use `JARVIS_DATA/jarvis.db` or `.data/jarvis.db`. The microphone approval marker sits under desktop userData. Shut down the app before copying the database or removing the marker. Configuration tables and project checkpoints are plaintext. Vault records are encrypted before storage. Avoid storing secrets in responses, profiles or URLs.
 
 | Table | Contents | Backup behavior |
 | --- | --- | --- |
-| `config` | One validated JSON document containing rules, settings and workflows | Backup includes this document. Export JSON includes the rules array alone. |
+| `config` | One validated JSON document containing rules, settings, pipelines and workflows | Backup includes this document. Export JSON includes the rules array alone. |
+| `vault` | AES-GCM envelope with revision | Separate encrypted backup. Keep the passphrase. |
+| `plugins` | Signed envelopes, publisher pins and enabled flags | Reinstall from verified packs on a new profile. |
 | `schedule` | Workflow ID and last claimed local minute | Kept outside imports, preventing a second claim on restart. |
 | `ai` | Active provider, routing and model profiles | Separate from query exports and restores. Session keys exist in process memory only. |
 
-On first launch the service seeds default rules with INSERT OR IGNORE. An upgrade leaves existing queries in place. A rules-only import replaces the rules array and retains current settings and workflows. A full backup restores the complete config after confirmation. The server validates all cross-references before writing. UI imports accept JSON up to 4 MB. The main console keeps up to 100 turns and 100 state events in memory. Session memory and direct AI messages are outside the database.
+On first launch the service seeds default rules with INSERT OR IGNORE. An upgrade leaves existing queries in place. A rules-only import replaces the rules array and retains current settings and workflows. A full backup restores the complete config after confirmation. The server validates all cross-references before writing. UI imports accept JSON up to 4 MB. The main console keeps up to 100 turns and 100 state events in memory. An unlocked vault can optionally archive conversations. Builder saves files under the profile’s projects folder and previous versions in a separate checkpoints.db.
 
 When adding a stored field, supply a backward-compatible default and exercise an old backup in a temporary profile. For a breaking schema change add an explicit migration, preserve the original until validation succeeds and test a second startup. Do not silently reseed an existing profile.
 
@@ -122,7 +128,8 @@ Run the build first. Use an isolated profile and synthetic text. No paid keys, p
 | `npm test` | Python matching, validation, storage, workflow scheduling, microphone transcription from synthesized WAV, provider protocols, private process errors, adapter framing and signing. |
 | `npm run test:ui` | Temporary service, simulated microphone, speech interruption, calibration, sleep/wake, query editing and restore, restart, workflow scheduling, calculator and layout. |
 | `npm run test:ai` | Browser plus loopback HTTP listener and a real private fixture process. Exercises session credentials, history, cancellation, recovery, local precedence and private lock after restart. |
-| `npm run test:desktop` | Isolated Electron profile, sandbox, microphone permission paths, service startup and a typed query. Uses a simulated device and headless Linux window. |
+| `npm run test:station` | Node 24, Chromium and private fixture. Checks the vault, graphs, tasks, research, plugins, profile experiments, project edits, rollback, automation, missions, privacy and alerts. |
+| `npm run test:desktop` | Isolated Electron profile, sandbox, microphone permission paths, service startup, a typed query and an approved PTY echo. Uses a simulated device and headless Linux window. |
 | `npm run test:globe` | Start `npm run serve` separately. Uses WebGL2-capable Chromium to test both projections, focus, motion, red pulses and city labeling. |
 | `.\tests\windows.ps1` | On a disposable Windows machine after packaging, checks portable signatures, UI, providers, silent setup, installed desktop and uninstall. Avoid using an existing installation. |
 
@@ -133,16 +140,18 @@ Set `CHROMIUM` to a browser executable if the default is unavailable. `JARVIS_SE
 Run in Bash from the checkout. Screenshots use temporary profiles. Review all captures before committing.
 
 ```bash
-mkdir -p .cache/shots/sections
+mkdir -p .cache/shots/sections .cache/shots/workbench
 SHOTS="$PWD/.cache/shots" npm run test:ui
 SHOTS="$PWD/.cache/shots/sections" npm run test:ai
+SHOTS="$PWD/.cache/shots/workbench" npm run test:station
+SHOTS="$PWD/.cache/shots/workbench" npm run test:desktop
 ```
 
 Use the section filenames unchanged. The six top-level `test:ui` captures map from ready, speech, queries, calibration, workflow and schedule to Jarvis-listening, Jarvis-speaking, Jarvis-queries, Jarvis-calibration, Jarvis-automation and Jarvis-schedule respectively. Keep the PNG extension. [Gallery](GALLERY.md) lists the available screens.
 
 ## Packaging and releases
 
-1. Close the app. Run `npm run package` on Linux x64 with OpenSSL 3 or `npm.cmd run package` on Windows x64 with Inno Setup 6 and Windows SDK SignTool. Each build checks types, compiles the UI and uses a fresh staging directory containing the two desktop scripts and minimal metadata.
+1. Close the app. Run `npm run package` on Linux x64 with OpenSSL 3 or `npm.cmd run package` on Windows x64 with Inno Setup 6 and Windows SDK SignTool. Each build checks types, compiles the UI and uses a fresh staging directory containing three desktop scripts, the native x64 PTY dependency for the current host and minimal metadata.
 2. [package.mjs](../scripts/package.mjs) verifies and extracts only the pinned speech files into a separate directory. PyInstaller collects Vosk, eSpeak NG, WebSockets, compiled UI, default queries and the English speech assets. Electron Packager copies this frozen service alongside the shell. Keep private model files outside the source tree, caches, UI public directory and build outputs.
 3. [distribute.py](../scripts/distribute.py) verifies the package version, entrypoints, speech files and archives, then writes SHA256SUMS. Linux creates `release/Jarvis-linux-x64.tar.gz` with a detached signature. Windows creates `release/Jarvis-windows-x64.zip` and `release/Jarvis-Setup-x64.exe` with detached signatures. SignTool embeds Authenticode signatures in the app, service, installer and uninstaller.
 4. Each platform generates a fresh self-signed RSA-3072 key, uses SHA-256 and publishes a PEM certificate. The Linux key passes through a pipe. Windows creates a non-exportable key in the current user store and removes it in a finally block. There is no timestamp service or trust-store installation. [Verify fingerprints and signatures](../README.md#verify-a-self-signed-download) independently.

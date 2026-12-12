@@ -18,12 +18,14 @@ curl -fsS -H 'X-Jarvis: 1' -H 'Content-Type: application/json' \
   --data '{"text":"what time is it"}' http://127.0.0.1:3210/api/query
 ```
 
+[Workbench routes and objects](WORKBENCH.md#local-api) cover projects, plugins, encrypted storage, research, infrastructure, audit and automation. [Inference lab](PRIVATE_RUNTIME.md#inference-lab) extends the private request format.
+
 ## Routes
 
 | Method and path | Request | Result |
 | --- | --- | --- |
 | `GET /api/init` | None | `{config, ai, actions, languages, voices, metrics}`. The renderer reloads this on reconnect. |
-| `PUT /api/config` | Full validated `Database` object | Saved config. Replaces rules, settings and workflows atomically. Preserves provider profiles and schedule claims. |
+| `PUT /api/config` | Full validated `Database` object | Saved config. Replaces rules, settings, pipelines and workflows atomically. Preserves provider profiles and schedule claims. |
 | `POST /api/query` | `{text, source?, provider?}` | `Reply`. Local workflow and query matching precede opt-in AI. |
 | `POST /api/schedule` | `{}` | `null` or `{name, reply}`. Claims one due workflow for the current host-local minute. This consumes the slot. |
 | `POST /api/recognize` | Raw 16 kHz mono signed little-endian PCM16, `application/octet-stream` | `{text}`. Positive even byte length up to 672,000 bytes. Send no WAV header. |
@@ -47,7 +49,7 @@ The result shape is shared by the console and direct AI. For example, a local re
 {"response":"The time is 9:15 AM.","method":"exact","score":1,"match":"time","action":null}
 ```
 
-`method` can be `exact`, `addressed`, `keyword`, `fuzzy`, `workflow`, `unavailable`, `fallback` or a provider ID. `match` is a rule or workflow ID, model alias or null. AI uses score 0 and action null. AI failures in automatic mode return a local fallback with a sanitized `notice`. No model-supplied action is dispatched. A local action is a suggestion for the trusted UI to handle. An API request alone never opens a window.
+`method` can be `plugin`, `exact`, `addressed`, `keyword`, `fuzzy`, `workflow`, `unavailable`, `fallback` or a provider ID. `match` is a plugin name, rule or workflow ID, model alias or null. AI uses score 0 and action null. AI failures in automatic mode return a local fallback with a sanitized `notice`. No model-supplied action is dispatched. A local action is a suggestion for the trusted UI to handle. An API request alone never opens a window.
 
 ### Configuration schema
 
