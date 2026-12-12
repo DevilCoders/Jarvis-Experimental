@@ -33,8 +33,12 @@ async function serve(privateOnly) {
       ...env,
       JARVIS_DATA: folder,
       JARVIS_PRIVATE_ONLY: privateOnly ? "1" : "0",
-      JARVIS_PRIVATE_RUNTIME: python,
-      JARVIS_PRIVATE_ARGS: JSON.stringify(["-u", path.resolve("tests/runtime_fixture.py")]),
+      ...(privateOnly
+        ? {
+            JARVIS_PRIVATE_RUNTIME: python,
+            JARVIS_PRIVATE_ARGS: JSON.stringify(["-u", path.resolve("tests/runtime_fixture.py")]),
+          }
+        : {}),
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -188,6 +192,11 @@ try {
   await page.getByLabel("Unmatched requests").selectOption("typed");
   await save();
   await shot("private");
+  assert.equal(await button("Test connection", dialog).isEnabled(), false);
+  await page.goto("about:blank");
+  await shutdown();
+  await visit(true);
+  await open("AI providers");
   await choose("Test connection");
   await status.getByText(/Connection verified/).waitFor();
   await prompt.fill("first");
@@ -244,7 +253,7 @@ try {
   await visit(true);
   await open("AI providers");
   for (const name of ["Codex", "Claude", "Ollama", "Custom API"]) {
-    assert.equal(await button(name, dialog).isEnabled(), false);
+    assert.equal(await button(name, dialog).count(), 0);
   }
   await shot("private-only");
   assert.equal(requests.length, 2);

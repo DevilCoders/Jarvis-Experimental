@@ -6,4 +6,5 @@ vosk==0.3.45
 espeakng-loader==0.2.4
 cryptography==46.0.7
 httpx==0.28.1
+wasmtime==51.0.0
 pyinstaller==6.17.0

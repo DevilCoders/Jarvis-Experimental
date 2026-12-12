@@ -279,6 +279,21 @@ class ProviderTests(unittest.TestCase):
         self.reply = httpx.Response(200, json={"text": "echo " + KEY})
         self.assertEqual(self.ask("custom")["response"], "echo [redacted]")
 
+    def test_runtime_supersedes_saved_provider_even_if_missing(self):
+        self.save("ollama", "voice")
+        os.environ.update(JARVIS_PRIVATE_RUNTIME="absent", OLLAMA_API_KEY=KEY)
+        self.connect()
+        ai = self.initial["ai"]
+        self.assertTrue(ai["runtime_only"])
+        self.assertFalse(ai["runtime_configured"])
+        self.assertEqual(ai["active"], "private")
+        self.assertEqual(ai["credentials"], {"private": "none"})
+        self.ask("private", status=502)
+        self.ask("ollama", status=502)
+        self.save("ollama", status=502)
+        self.assertEqual(self.client.get("/api/ai/models").status_code, 502)
+        self.assertFalse(self.calls)
+
     def test_private_runtime_isolation_reuse_and_failure(self):
         self.save("codex", "voice", key=KEY)
         os.environ.update(

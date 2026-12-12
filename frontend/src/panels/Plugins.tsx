@@ -8,6 +8,8 @@ type Manifest = {
   version: string;
   enabled: boolean;
   fingerprint: string;
+  executable: boolean;
+  digest: string;
   commands: { phrase: string; reply: string }[];
 };
 function Summary({ item }: { item: Manifest }) {
@@ -20,11 +22,44 @@ function Summary({ item }: { item: Manifest }) {
         {item.id} · {item.description}
       </small>
       <strong style={{ overflowWrap: "anywhere" }}>Key SHA-256 · {item.fingerprint}</strong>
+      {item.executable && <strong>Executable · WebAssembly · explicit text input only</strong>}
       {item.commands.map((c) => (
         <div key={c.phrase}>
           <strong>{c.phrase}</strong> → {c.reply}
         </div>
       ))}
+    </div>
+  );
+}
+function Runner({ item }: { item: Manifest }) {
+  const [value, type] = useState(""),
+    [busy, set] = useState(false),
+    [output, show] = useState<string>();
+  async function run() {
+    set(true);
+    try {
+      const result = await api<{ text: string }>("plugins/run", {
+        id: item.id,
+        digest: item.digest,
+        text: value,
+      });
+      show(result.text);
+    } catch (e) {
+      show(String(e));
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <div className="bench tile">
+      <label>
+        Plugin input
+        <textarea rows={3} value={value} maxLength={8192} onChange={(e) => type(e.target.value)} />
+      </label>
+      <button disabled={busy} onClick={() => void run()}>
+        {busy ? "Running…" : "Run locally"}
+      </button>
+      {output !== undefined && <pre aria-label="Plugin output">{output}</pre>}
     </div>
   );
 }
@@ -56,8 +91,8 @@ export function Plugins() {
         Offline plugins
       </h3>
       <small>
-        Signed phrase packs can reply with fixed text after your workflows and queries. They cannot
-        run code, use the network or access files.
+        Signed phrases follow your queries. Run WebAssembly tools manually with text you supply.
+        Each run has 64 KiB of memory, a fixed instruction budget and no file, AI or network access.
       </small>
       <label>
         Inspect a signed pack
@@ -115,6 +150,7 @@ export function Plugins() {
       {items.map((item) => (
         <div className="bench" key={item.id}>
           <Summary item={item} />
+          {item.enabled && item.executable && <Runner key={item.digest} item={item} />}
           <div className="bar">
             <button
               disabled={busy}

@@ -129,6 +129,10 @@ class AIHub:
         self.transport = transport
         self.private = LocalModelProvider()
         self.private_only = os.getenv("JARVIS_PRIVATE_ONLY") == "1"
+        # A configured (even broken) private runtime overrides every saved AI route.
+        self.runtime_only = self.private_only or any(
+            os.getenv("JARVIS_PRIVATE_" + key) for key in ("RUNTIME", "ARGS", "WEIGHTS")
+        )
         self.keys: dict[Provider, str] = {}
         self.path = path
         self.config = Preferences()
@@ -142,7 +146,7 @@ class AIHub:
                 self.config.profiles = {**defaults(), **self.config.profiles}
                 for name, profile in self.config.profiles.items():
                     check(name, profile)
-        if self.private_only and self.config.active != "private":
+        if self.runtime_only and self.config.active != "private":
             self.config.active = "private"
             self.config.routing = "off"
 
@@ -162,16 +166,19 @@ class AIHub:
         return {
             **self.config.model_dump(),
             "private_only": self.private_only,
+            "runtime_only": self.runtime_only,
             "runtime_configured": self.private.configured,
             "credentials": {
-                name: self.credential(name)[1] for name in self.config.profiles
+                name: self.credential(name)[1]
+                for name in self.config.profiles
+                if not self.runtime_only or name == "private"
             },
         }
 
     def save(self, data: Selection):
         name = data.provider
-        if self.private_only and name != "private":
-            raise ProviderError("Private-only mode prevents network providers.")
+        if self.runtime_only and name != "private":
+            raise ProviderError("Only your local inference runtime is allowed.")
         prior = self.config.profiles[name]
         updated = Preferences(
             active=name,
@@ -191,6 +198,8 @@ class AIHub:
 
     async def ask(self, request: Ask) -> Reply:
         provider = request.provider
+        if self.runtime_only and provider != "private":
+            raise ProviderError("Only your local inference runtime is allowed.")
         if provider != self.config.active:
             raise ProviderError("Save the selected provider before sending a prompt.")
         profile = self.config.profiles[provider]

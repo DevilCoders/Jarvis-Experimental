@@ -44,6 +44,8 @@ execFileSync(
     "--collect-all",
     "vosk",
     "--collect-all",
+    "wasmtime",
+    "--collect-all",
     "espeakng_loader",
     "--collect-all",
     "websockets",

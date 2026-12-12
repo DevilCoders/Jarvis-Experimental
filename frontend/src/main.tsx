@@ -627,7 +627,7 @@ function App() {
                     "Memory",
                     "Queries",
                     "Logs",
-                  ].includes(tab) && !(tab === "Codex" && boot?.ai.private_only);
+                  ].includes(tab) && !(tab === "Codex" && boot?.ai.runtime_only);
                 return (
                   <button
                     key={tab}

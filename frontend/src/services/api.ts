@@ -71,6 +71,7 @@ export type ProviderName = "codex" | "claude" | "ollama" | "custom" | "private";
 export type Profile = { model: string; endpoint: string; protocol: "chat" | "simple" };
 export type AI = {
   private_only: boolean;
+  runtime_only: boolean;
   runtime_configured: boolean;
   active: ProviderName;
   routing: "off" | "typed" | "voice";

@@ -238,6 +238,20 @@ try {
   await shot("plugins");
   await click("Disable");
   await b("Enable").waitFor();
+  const executable = path.join(dir, "executable.json");
+  execFileSync(process.execPath, [
+    "scripts/sign-plugin.mjs",
+    "sign",
+    keyfile,
+    "examples/uppercase.json",
+    executable,
+  ]);
+  await panel.getByLabel("Inspect a signed pack").setInputFiles(executable);
+  await click("Trust key and install");
+  await fill("Plugin input", "Project Orbit");
+  await click("Run locally");
+  await panel.locator("pre").filter({ hasText: "PROJECT ORBIT" }).waitFor();
+  await shot("executable");
   await close();
   console.log("PASS plugin review, installation and deactivation");
   const scene = page.getByLabel("Hologram view");
@@ -251,7 +265,7 @@ try {
   await open("Logs");
   await click("Privacy and activity");
   await panel.getByLabel("Filter activity").fill("plugins");
-  await panel.getByText("plugins/install", { exact: true }).waitFor();
+  await panel.getByText("plugins/install", { exact: true }).first().waitFor();
   await shot("activity");
   await click("Clear session activity");
   await panel.getByText(/0 events/).waitFor();

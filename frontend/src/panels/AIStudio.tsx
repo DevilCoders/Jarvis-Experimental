@@ -61,7 +61,7 @@ export function AIStudio({
 }) {
   const [lab, showLab] = useState(false);
   const [name, choose] = useState<ProviderName>(
-    panel === "Codex" && !ai.private_only ? "codex" : ai.active,
+    panel === "Codex" && !ai.runtime_only ? "codex" : ai.active,
   );
   const [profile, setProfile] = useState(ai.profiles[name]);
   const [routing, route] = useState<AI["routing"]>(name === ai.active ? ai.routing : "off");
@@ -204,12 +204,13 @@ export function AIStudio({
     <section className="studio">
       <div className="providerTabs" aria-label="Model provider">
         {(Object.keys(providers) as ProviderName[]).map((id) => {
+          if (ai.runtime_only && id !== "private") return null;
           const item = providers[id];
           return (
             <button
               key={id}
               aria-label={item.name}
-              disabled={isLocked || (ai.private_only && id !== "private")}
+              disabled={isLocked}
               aria-pressed={name === id}
               onClick={() => select(id)}
             >
@@ -290,7 +291,7 @@ export function AIStudio({
                 </button>
                 <strong>
                   <ShieldCheck />
-                  {ai.runtime_configured ? "Runtime path configured" : "Runtime setup required"}
+                  {ai.runtime_configured ? "Runtime path configured" : "Awaiting your own runtime"}
                 </strong>
                 <span>
                   Your process loads its own weights. J.A.R.V.I.S. exchanges text through local
@@ -298,9 +299,9 @@ export function AIStudio({
                 </span>
                 <small>
                   Set JARVIS_PRIVATE_RUNTIME to your executable before startup.{" "}
-                  {ai.private_only
-                    ? "Network providers are locked."
-                    : "Set JARVIS_PRIVATE_ONLY=1 to lock out network providers."}
+                  {ai.runtime_only
+                    ? "Only your executable can answer AI requests. No provider fallback."
+                    : "Setting the runtime locks AI requests to it. Use JARVIS_PRIVATE_ONLY=1 to lock AI now."}
                 </small>
               </div>
             )}

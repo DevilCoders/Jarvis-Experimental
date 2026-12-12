@@ -1,4 +1,4 @@
-"""Signed text plugins. The signature covers the exact bytes of the offline manifest."""
+"""Signed phrase packs and WebAssembly plugins. The signature covers the exact bytes of the offline manifest."""
 
 import hashlib
 import sqlite3
@@ -9,8 +9,9 @@ from typing import Literal
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import plugin_vm
 from .providers.rule_based import Answer, Phrase, normalize
 
 
@@ -28,7 +29,14 @@ class Package(Strict):
     name: str = Field(min_length=1, max_length=64)
     version: str = Field(pattern=r"^\d{1,5}\.\d{1,5}\.\d{1,5}$")
     description: str = Field(max_length=400)
-    commands: list[Command] = Field(min_length=1, max_length=30)
+    commands: list[Command] = Field(default_factory=list, max_length=30)
+    module: str | None = Field(default=None, min_length=12, max_length=65536)
+
+    @model_validator(mode="after")
+    def has_function(self):
+        if not self.commands and not self.module:
+            raise ValueError()
+        return self
 
 
 class Envelope(Strict):
@@ -36,7 +44,7 @@ class Envelope(Strict):
     public_key: str = Field(max_length=48)
     signature: str = Field(max_length=92)
 
-    def verify(self):
+    def verify(self, *, validate=False):
         try:
             key = b64decode(self.public_key, validate=True)
             data = b64decode(self.payload, validate=True)
@@ -47,11 +55,22 @@ class Envelope(Strict):
             phrases = {normalize(pair.phrase) for pair in manifest.commands}
             if "" in phrases or len(phrases) != len(manifest.commands):
                 raise ValueError()
-            return manifest.model_dump() | {
-                "fingerprint": hashlib.sha256(key).hexdigest()
+            if validate and manifest.module:
+                with plugin_vm.compile_module(manifest.module):
+                    pass
+            return manifest.model_dump(exclude={"module"}) | {
+                "executable": bool(manifest.module),
+                "digest": hashlib.sha256(key + data).hexdigest(),
+                "fingerprint": hashlib.sha256(key).hexdigest(),
             }
         except (ValueError, InvalidSignature):
             raise HTTPException(422, "Invalid signature or unsupported manifest.")
+
+
+class Invocation(Strict):
+    id: str
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    text: str = Field(max_length=8192)
 
 
 class Change(Strict):
@@ -71,6 +90,27 @@ class Registry:
         self.router.post("/inspect")(self.review)
         self.router.post("/install")(self.install)
         self.router.post("/manage")(self.manage)
+        self.router.post("/run")(self.run)
+
+    def run(self, request: Invocation):
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT fingerprint,envelope FROM plugins WHERE id=? AND enabled=1",
+                (request.id,),
+            ).fetchone()
+        if not row:
+            raise HTTPException(404, "Plugin is missing or disabled.")
+        pack = Envelope.model_validate_json(row[1])
+        info = pack.verify()
+        if (
+            not info["executable"]
+            or info["id"] != request.id
+            or info["fingerprint"] != row[0]
+            or info["digest"] != request.digest
+        ):
+            raise HTTPException(409, "Reload and review this plugin first.")
+        module = Package.model_validate_json(b64decode(pack.payload)).module
+        return {"text": plugin_vm.execute(module, request.text)}
 
     def listing(self):
         items = []
@@ -87,10 +127,10 @@ class Registry:
         return items
 
     def review(self, package: Envelope):
-        return package.verify()
+        return package.verify(validate=True)
 
     def install(self, package: Envelope, fingerprint: str):
-        manifest = package.verify()
+        manifest = package.verify(validate=True)
         if fingerprint != manifest["fingerprint"]:
             raise HTTPException(409, "Verify this signing key first.")
         with closing(sqlite3.connect(self.path)) as db, db:
