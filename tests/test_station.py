@@ -151,6 +151,17 @@ class Workbench(unittest.TestCase):
                 )
                 self.assertEqual(calls[-1].headers["Authorization"], "Bearer test-only")
 
+    def test_redacted_activity(self):
+        self.client.post("/api/query", json={"text": "secret sample text"})
+        self.client.post(
+            "/api/ai/ask", json={"provider": "invalid", "text": "secret sample text"}
+        )
+        result = self.client.get("/api/audit")
+        self.assertNotIn("secret", result.text)
+        self.assertEqual([x["status"] for x in result.json()], [422, 200])
+        self.client.post("/api/audit/clear")
+        self.assertFalse(self.client.get("/api/audit").json())
+
     def test_isolated_sql(self):
         run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})
         self.assertEqual(

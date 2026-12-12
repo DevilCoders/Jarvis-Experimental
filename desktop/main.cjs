@@ -138,7 +138,7 @@ function open(origin) {
     return true;
   });
   ipcMain.handle("browser", async (e) => {
-    if (!trusted(e.senderFrame)) return false;
+    if (!trusted(e.senderFrame) || process.env.JARVIS_PRIVATE_ONLY === "1") return false;
     const { response } = await dialog.showMessageBox(win, {
       message: "Open the default browser to example.org?",
       buttons: ["Cancel", "Open"],

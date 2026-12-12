@@ -224,6 +224,14 @@ try {
   await page.getByLabel(/Missions constellation/).waitFor();
   await scene.selectOption("Earth");
   await page.locator(".earth[data-longitude]").waitFor();
+  await open("Logs");
+  await click("Privacy and activity");
+  await panel.getByLabel("Filter activity").fill("plugins");
+  await panel.getByText("plugins/install", { exact: true }).waitFor();
+  await shot("activity");
+  await click("Clear session activity");
+  await panel.getByText(/0 events/).waitFor();
+  await close();
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

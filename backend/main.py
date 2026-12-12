@@ -4,6 +4,8 @@ import logging
 import os
 import secrets
 import socket
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -101,6 +103,17 @@ def create_app(
     async def provider_error(request: Request, exc: ProviderError):
         return JSONResponse(status_code=502, content={"detail": str(exc)})
 
+    events = deque(maxlen=250)
+
+    @app.get("/api/audit")
+    async def activity():
+        return list(events)
+
+    @app.post("/api/audit/clear")
+    async def clear_events():
+        events.clear()
+        return []
+
     @app.middleware("http")
     async def protect(request: Request, call_next):
         h = request.headers
@@ -119,7 +132,23 @@ def create_app(
             limit = 300_000 if request.url.path.startswith("/api/ai/") else 4_000_000
             if int(h.get("content-length", 0)) > limit:
                 return Response(status_code=413)
+        start = time.monotonic()
         response = await call_next(request)
+        route = getattr(request.scope.get("route"), "path", "")
+        if (
+            route.startswith("/api/")
+            and not route.startswith("/api/audit")
+            and route not in {"/api/init", "/api/schedule", "/api/fleet"}
+        ):
+            events.appendleft(
+                {
+                    "operation": route.removeprefix("/api/"),
+                    "method": request.method,
+                    "at": int(time.time() * 1000),
+                    "status": response.status_code,
+                    "ms": round((time.monotonic() - start) * 1000),
+                }
+            )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
             f"connect-src 'self' ws://{host}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"

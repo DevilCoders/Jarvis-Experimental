@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
 import { WebSearch, Research } from "./panels/Research";
+import { Audit } from "./panels/Audit";
 import { Lights } from "./panels/Lights";
 import { Plugins } from "./panels/Plugins";
 import { AIStudio } from "./panels/AIStudio";
@@ -303,6 +304,10 @@ function App() {
       !window.confirm("Discard unsaved edits?")
     )
       return;
+    if (name === "Browser" && boot?.ai.private_only) {
+      setPanel("Browser");
+      return;
+    }
     if (name === "Browser" && window.desktop) {
       window.desktop.browser().catch(() => failure("Unable to launch the default browser"));
       return;
@@ -800,6 +805,7 @@ function App() {
           {panel === "Web Search" && <WebSearch locked={boot.ai.private_only} />}
           {panel === "Research" && <Research memory={() => open("Knowledge")} />}
           {panel === "Lighting" && <Lights locked={boot.ai.private_only} />}
+          {panel === "Activity" && <Audit ai={boot.ai} />}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
@@ -813,7 +819,7 @@ function App() {
           {panel === "Memory" && (
             <>
               <div className="tools">
-                In memory only · last 100 requests
+                Current session · last 100 requests
                 <button onClick={() => open("Knowledge")}>Encrypted memory</button>
                 <button onClick={() => open("Clear")}>Clear conversation</button>
               </div>
@@ -822,6 +828,9 @@ function App() {
           )}
           {panel === "Logs" && (
             <>
+              <div className="tools">
+                <button onClick={() => open("Activity")}>Privacy and activity</button>
+              </div>
               <p>Automation history</p>
               {activity.map((e, i) => (
                 <div className="log" key={i}>
@@ -877,7 +886,10 @@ function App() {
               <small>N/A indicates no supported sensor on this host.</small>
             </div>
           )}
-          {panel === "Browser" && (
+          {panel === "Browser" && boot.ai.private_only && (
+            <p>External browsing is disabled in private-only mode.</p>
+          )}
+          {panel === "Browser" && !boot.ai.private_only && (
             <>
               <p>Open example.org in your default browser?</p>
               <div className="tools">

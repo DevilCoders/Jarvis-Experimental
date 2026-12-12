@@ -27,6 +27,7 @@ export type Panel =
   | "Research"
   | "Web Search"
   | "Lighting"
+  | "Activity"
   | "Plugins"
   | "Knowledge"
   | "Builder"
