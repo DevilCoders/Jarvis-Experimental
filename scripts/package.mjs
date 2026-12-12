@@ -72,8 +72,16 @@ console.log(
   }),
 );
 
-if (windows)
+if (windows) {
+  // npm may have been started from PowerShell 7. Let Windows PowerShell
+  // discover its own built-in security modules instead of loading v7 types.
+  const env = { ...process.env };
+  for (const name of Object.keys(env)) {
+    if (name.toLowerCase() === "psmodulepath") delete env[name];
+  }
   execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/package-windows.ps1"], {
     stdio: "inherit",
+    env,
   });
+}
 execFileSync(python, ["scripts/distribute.py"], { stdio: "inherit" });

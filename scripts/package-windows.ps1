@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 # A clean Windows PowerShell session may not have mounted Cert: yet.
-Import-Module Microsoft.PowerShell.Security
+Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1"
 $null = Get-Item -LiteralPath Cert:\CurrentUser\My
 $cert = $null
 $rsa = $null
