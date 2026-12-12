@@ -2,6 +2,7 @@ import io
 import os
 import tempfile
 import unittest
+import wave
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -9,9 +10,32 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
+from backend.speech import engines
 
 
 class Workbench(unittest.TestCase):
+    def test_speech_bridges(self):
+        self.assertEqual(
+            engines.pronounce("CPU usage", {"cpu": "see pee you"}), "see pee you usage"
+        )
+        with patch.object(engines, "execute", return_value=b"hello world\n") as run:
+            self.assertEqual(engines.transcribe(bytes(1000)), "hello world")
+            with wave.open(io.BytesIO(run.call_args.args[1])) as stream:
+                self.assertEqual(stream.getframerate(), 16000)
+        path = self.home / "fixture.onnx"
+        Path(str(path) + ".json").write_text('{"audio":{"sample_rate":22050}}')
+        with (
+            patch.object(engines, "configured", return_value=("piper", str(path))),
+            patch.object(engines, "execute", return_value=bytes(500)),
+            wave.open(io.BytesIO(engines.synthesize("test", 145))) as stream,
+        ):
+            self.assertEqual(stream.getframerate(), 22050)
+        cfg = self.client.get("/api/init").json()["config"]
+        cfg["settings"]["wake_phrase"] = "hey computer"
+        self.assertEqual(self.client.put("/api/config", json=cfg).status_code, 200)
+        cfg["settings"]["wake_phrase"] = ".*"
+        self.assertEqual(self.client.put("/api/config", json=cfg).status_code, 422)
+
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.dict(os.environ, JARVIS_SESSION=""))

@@ -31,6 +31,7 @@ from .providers.base import AssistantProvider
 from .providers.custom_api import Provider, ProviderError, installed_models
 from .providers.hub import AIHub, Ask, Selection
 from .providers.rule_based import RuleBasedProvider, normalize
+from .speech import engines
 from .speech.audio import VOICES, Recognizer, Synthesizer, languages
 from .store import Database, Store
 from .system import ACTIONS, metrics, variables
@@ -129,6 +130,7 @@ def create_app(
             "actions": ACTIONS,
             "languages": languages(),
             "voices": VOICES,
+            "engines": engines.engines(),
             "metrics": metrics(),
         }
 
@@ -227,10 +229,15 @@ def create_app(
     @app.post("/api/speech")
     def speech(message: Message):
         settings = store.load().settings
+        text = engines.pronounce(message.text, settings.pronunciation)
+        if settings.synthesis == "piper":
+            return Response(
+                engines.synthesize(text, settings.speed), media_type="audio/wav"
+            )
         if not app.state.synth:
             raise HTTPException(503, "Speech synthesis unavailable")
         try:
-            wav = app.state.synth.render(message.text, settings.voice, settings.speed)
+            wav = app.state.synth.render(text, settings.voice, settings.speed)
             return Response(wav, media_type="audio/wav")
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -243,7 +250,14 @@ def create_app(
         try:
             config = store.load()
             phrases = [p for r in config.rules if r.enabled for p in r.patterns]
+            if config.settings.recognition == "whisper":
+                return {"text": await run_in_threadpool(engines.transcribe, raw)}
             phrases.extend(flow.trigger for flow in config.workflows)
+            prefix = config.settings.wake_phrase.lower()
+            if prefix != "jarvis":
+                phrases += [
+                    prefix + " " + p for p in phrases if "jarvis" not in p.lower()
+                ]
             text = await run_in_threadpool(
                 recognizer.transcribe, raw, config.settings.language, phrases
             )

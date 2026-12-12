@@ -1,6 +1,7 @@
 import { api, request, type Settings, type State } from "./api";
 
 export class AudioBus {
+  device = "";
   private ctx?: AudioContext;
   private node?: AudioWorkletNode;
   private stream?: MediaStream;
@@ -86,6 +87,7 @@ export class AudioBus {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          ...(this.device ? { deviceId: { exact: this.device } } : {}),
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: false,

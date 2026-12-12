@@ -9,6 +9,10 @@ export type Rule = {
   mode: "exact" | "keyword" | "fuzzy";
 };
 export type Settings = {
+  wake_phrase: string;
+  recognition: "vosk" | "whisper";
+  synthesis: "espeak" | "piper";
+  pronunciation: Record<string, string>;
   voice: string;
   language: string;
   speed: number;
@@ -49,6 +53,7 @@ export type AI = {
   credentials: Record<ProviderName, "none" | "environment" | "session">;
 };
 export type Boot = {
+  engines: { whisper: boolean; piper: boolean };
   ai: AI;
   config: Config;
   actions: string[];

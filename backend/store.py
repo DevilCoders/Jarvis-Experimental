@@ -15,6 +15,27 @@ from .workflows import Workflow
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     voice: str = "en-us"
+    recognition: Literal["vosk", "whisper"] = "vosk"
+    synthesis: Literal["espeak", "piper"] = "espeak"
+    wake_phrase: str = Field(
+        default="jarvis", pattern=r"^[a-zA-Z]+( [a-zA-Z]+){0,3}$", max_length=40
+    )
+    pronunciation: dict[str, str] = Field(default_factory=dict, max_length=100)
+
+    @field_validator("pronunciation")
+    @classmethod
+    def pronunciation_limits(cls, entries):
+        if any(
+            not key
+            or len(key) > 40
+            or not value.strip()
+            or len(value) > 80
+            or not value.isprintable()
+            for key, value in entries.items()
+        ):
+            raise ValueError("Check pronunciation spelling and lengths.")
+        return entries
+
     language: str = Field(default="en-us", pattern="^[a-zA-Z0-9_-]{1,50}$")
     speed: int = Field(default=145, ge=90, le=300)
     volume: float = Field(default=0.8, ge=0, le=1)

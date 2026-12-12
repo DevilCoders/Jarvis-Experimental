@@ -411,6 +411,19 @@ export function Preferences({
   const [cfg, set] = useState(boot.config.settings),
     [error, setError] = useState("");
   const [measuring, setMeasuring] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]),
+    [device, selectDevice] = useState(bus.device);
+  const [aliases, setAliases] = useState(
+    Object.entries(cfg.pronunciation)
+      .map(([k, v]) => k + "=" + v)
+      .join("\n"),
+  );
+  useEffect(() => {
+    void navigator.mediaDevices
+      ?.enumerateDevices()
+      .then((items) => setDevices(items.filter((d) => d.kind === "audioinput")))
+      .catch(() => {});
+  }, []);
   const [notice, setNotice] = useState("");
   const measurement = useRef<AbortController | null>(null);
   useEffect(() => () => measurement.current?.abort(), []);
@@ -445,7 +458,24 @@ export function Preferences({
         e.preventDefault();
         if (measuring) return;
         try {
-          await save({ ...boot.config, settings: cfg });
+          const pronunciation = Object.fromEntries(
+            aliases
+              .split("\n")
+              .filter((x) => x.trim())
+              .map((line) => {
+                const idx = line.indexOf("=");
+                if (idx < 1) throw Error("Use one word=pronunciation per line.");
+                return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
+              }),
+          );
+          await save({ ...boot.config, settings: { ...cfg, pronunciation } });
+          if (bus.device !== device) {
+            bus.device = device;
+            if (bus.active) {
+              bus.disable();
+              void bus.enable();
+            }
+          }
           close();
         } catch (e) {
           setError(String(e));
@@ -460,7 +490,7 @@ export function Preferences({
             onChange={(e) => set({ ...cfg, mode: e.target.value as typeof cfg.mode })}
           >
             <option value="continuous">Continuous</option>
-            <option value="wake">Wake word · Jarvis</option>
+            <option value="wake">Wake word · {cfg.wake_phrase}</option>
           </select>
         </label>
         <label>
@@ -479,6 +509,69 @@ export function Preferences({
             ))}
           </select>
         </label>
+        <details className="wide bench">
+          <summary>Offline voice engines and microphone</summary>
+          <div className="duo">
+            <label>
+              Recognition
+              <select
+                value={cfg.recognition}
+                onChange={(e) => set({ ...cfg, recognition: e.target.value as "vosk" | "whisper" })}
+              >
+                <option value="vosk">Vosk</option>
+                <option disabled={!boot.engines.whisper} value="whisper">
+                  Whisper.cpp · automatic language
+                </option>
+              </select>
+            </label>
+            <label>
+              Speech engine
+              <select
+                value={cfg.synthesis}
+                onChange={(e) => set({ ...cfg, synthesis: e.target.value as "espeak" | "piper" })}
+              >
+                <option value="espeak">eSpeak NG</option>
+                <option value="piper" disabled={!boot.engines.piper}>
+                  Piper · local neural voice
+                </option>
+              </select>
+            </label>
+            <label>
+              Wake phrase
+              <input
+                required
+                maxLength={40}
+                value={cfg.wake_phrase}
+                onChange={(e) => set({ ...cfg, wake_phrase: e.target.value })}
+              />
+            </label>
+            <label>
+              Input device
+              <select value={device} onChange={(e) => selectDevice(e.target.value)}>
+                <option value="">System default</option>
+                {devices
+                  .filter((d) => d.deviceId)
+                  .map((d, i) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label || "Microphone " + (i + 1)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Pronunciation dictionary
+            <textarea
+              value={aliases}
+              onChange={(e) => setAliases(e.target.value)}
+              placeholder="CPU=see pee you"
+            />
+          </label>
+          <small>
+            Optional voices require local executables and models. Device selection lasts until
+            restart.
+          </small>
+        </details>
         {ranges.map(([k, label, min, max, step]) => (
           <label key={k}>
             {label} · {cfg[k]}

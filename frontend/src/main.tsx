@@ -333,21 +333,22 @@ function App() {
     if (seq === session.seq) idle();
   }
   async function submit(raw: string, voice = false, localOnly = false) {
-    const query = raw.trim();
-    const phrase = query
-      .toLowerCase()
-      .replace(/[^a-z ]/g, "")
-      .trim();
+    let query = raw.trim();
     if (!query || !session.connected) {
       idle();
       return;
     }
     if (voice) {
+      const wake = bus.settings.wake_phrase.toLowerCase();
+      const addressed = new RegExp("^" + wake + "(?=$|[\\s,.!?])[,!?.\\s]*", "i");
+      const hasPrefix = addressed.test(query);
+      if (hasPrefix) query = "jarvis " + query.replace(addressed, "");
+      const phrase = query
+        .toLowerCase()
+        .replace(/[^a-z ]/g, "")
+        .trim();
       const waking = /^(jarvis )?(wake up|resume|wake)$/.test(phrase);
-      if (
-        (session.asleep && !waking) ||
-        (bus.settings.mode === "wake" && !/^jarvis( |$)/.test(phrase))
-      ) {
+      if ((session.asleep && !waking) || (bus.settings.mode === "wake" && !hasPrefix)) {
         idle();
         return;
       }
@@ -497,14 +498,14 @@ function App() {
               ? "Processing request…"
               : (current?.response ?? "How can I help you, Master?");
   const subtitle = sleeping
-    ? "Say “Jarvis, wake up” to resume"
+    ? "Say “" + (config?.settings.wake_phrase ?? "Jarvis") + ", wake up” to resume"
     : boot?.ai.routing && boot.ai.routing !== "off"
       ? "Queries first · " +
         boot.ai.active.toUpperCase() +
         " for unmatched " +
         (boot.ai.routing === "voice" ? "text and voice" : "text")
       : config?.settings.mode === "wake"
-        ? "Begin your request with “Jarvis”"
+        ? "Begin your request with “" + config.settings.wake_phrase + "”"
         : mic
           ? "Speak naturally or type your request…"
           : "Type a request or enable voice input";
