@@ -168,6 +168,11 @@ try {
   await shot("pipeline");
   await close();
   console.log("PASS visual workflow, simulation and parallel execution");
+  await open("System Control");
+  await click("Infrastructure");
+  await panel.getByLabel("Filter processes").waitFor();
+  await shot("infrastructure");
+  await close();
   // Additional workflows
   assert.deepEqual(errors, []);
 } finally {

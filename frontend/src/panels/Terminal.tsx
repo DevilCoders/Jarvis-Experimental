@@ -125,6 +125,12 @@ export default function Terminal() {
                 diff: "Git · changes",
                 log: "Git · log",
                 containers: "Docker Compose · status",
+                docker: "Docker · containers",
+                podman: "Podman · containers",
+                kubernetes: "Kubernetes · pods",
+                vm: "Virtual machines",
+                services: "System services",
+                logs: "System logs",
               }).map(([v, s]) => (
                 <option key={v} value={v}>
                   {s}

@@ -14,6 +14,17 @@ from backend.speech import engines
 
 
 class Workbench(unittest.TestCase):
+    def test_monitoring(self):
+        with patch("psutil.sensors_battery", side_effect=OSError(), create=True):
+            info = self.client.get("/api/fleet").json()
+            self.assertIsNone(info["battery"])
+            self.assertGreaterEqual(info["free"], 0)
+        with patch.dict(
+            os.environ,
+            JARVIS_MONITORS='[{"name":"bad","endpoint":"file:///tmp","lat":11,"lon":44}]',
+        ):
+            self.assertEqual(self.client.post("/api/fleet/check").status_code, 422)
+
     def test_isolated_sql(self):
         run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})
         self.assertEqual(

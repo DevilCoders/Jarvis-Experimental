@@ -27,6 +27,7 @@ export type Panel =
   | "Knowledge"
   | "Builder"
   | "Missions"
+  | "Infrastructure"
   | "Terminal"
   | "AI providers"
   | "Code Generation"

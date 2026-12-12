@@ -41,6 +41,7 @@ import {
 import { Workflows } from "./panels/Workflows";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
+import { Fleet, recordMetrics } from "./panels/Fleet";
 import { Builder } from "./panels/Builder";
 import { Missions } from "./panels/Missions";
 import { usePipelines } from "./panels/Pipelines";
@@ -459,6 +460,7 @@ function App() {
       (data) => {
         session.connected = true;
         setBoot(data);
+        recordMetrics(data.metrics);
         setMetrics(data.metrics);
         bus.settings = data.config.settings;
         idle();
@@ -467,7 +469,10 @@ function App() {
           void bus.enable();
         }
       },
-      setMetrics,
+      (m) => {
+        recordMetrics(m);
+        setMetrics(m);
+      },
       () => {
         session.connected = false;
         pendingRequest.current?.abort();
@@ -779,6 +784,7 @@ function App() {
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
+          {panel === "Infrastructure" && <Fleet terminal={() => open("Terminal")} />}
           {panel === "Missions" && <Missions ai={boot.ai} configure={() => open("AI providers")} />}
           {panel === "Terminal" && (
             <Suspense fallback={<p>Loading terminal…</p>}>
@@ -814,6 +820,9 @@ function App() {
           {panel === "System Control" && metrics && (
             <div className="details">
               {metricLines(metrics)}
+              <div className="tools">
+                <button onClick={() => open("Infrastructure")}>Infrastructure</button>
+              </div>
               <p>{metrics.available} GB available memory</p>
               <p>
                 {boot.config.rules.filter((r) => r.enabled).length} enabled queries · Local rules

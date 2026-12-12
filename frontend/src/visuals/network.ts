@@ -1,5 +1,13 @@
 import { Euler, Vector3 } from "three";
 
+export type Pin = { name: string; lat: number; lon: number; status: number; ms: number };
+let servicePins: (Pin & { point: Vector3 })[] = [];
+export function publishPins(pins: Pin[]) {
+  servicePins = pins.map((pin) => ({
+    ...pin,
+    point: new Vector3().setFromSphericalCoords(1, Math.PI / 2 - pin.lat * rad, pin.lon * rad),
+  }));
+}
 const rad = Math.PI / 180;
 // Approximate city centres, in degrees. Links illustrate motion, not live traffic.
 const locations: Record<string, [number, number]> = {
@@ -159,6 +167,16 @@ export function drawNetwork(
     c.arc(x, y, size * (1.3 + phase * 3.3), 0, Math.PI * 2);
     c.stroke();
   });
+  for (const pin of servicePins) {
+    point.copy(pin.point).applyEuler(rotation);
+    if (point.z < 0.02) continue;
+    c.strokeStyle = pin.status >= 200 && pin.status < 400 ? "#1affbc" : "#ffad42";
+    c.lineWidth = 2 / r;
+    const side = (8 + Math.sin(4 * t) * 1.8) / r;
+    c.strokeRect(point.x - side, -point.y - side, side * 2, side * 2);
+    if (pointer && Math.hypot(pointer[0] - point.x, pointer[1] + point.y) < 0.06)
+      label = pin.name + " · " + (pin.status || "Unreachable") + " · " + pin.ms + " ms";
+  }
   c.restore();
   return label;
 }

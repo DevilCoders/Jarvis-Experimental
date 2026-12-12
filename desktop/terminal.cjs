@@ -18,6 +18,14 @@ function installTerminal(win, trusted, projectPath) {
     init: "git init",
     deps: "npm ls --depth=0",
     containers: "docker compose ps",
+    docker: "docker ps -a",
+    podman: "podman ps -a",
+    kubernetes: "kubectl get pods --all-namespaces",
+    vm: "virsh list --all",
+    services: windows ? "sc.exe query" : "systemctl --failed",
+    logs: windows
+      ? "wevtutil qe System /c:30 /rd:true /f:text"
+      : "journalctl -p warning -n 40 --no-pager",
   };
   function stop() {
     const prior = current;
