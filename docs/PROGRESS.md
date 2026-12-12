@@ -35,3 +35,9 @@ Platform validation — on the Windows Server 2022 runner, exercised portable se
 - Tested the bundled English recognizer with spoken numbers and initials. The old grammar dropped numeric tokens. Verified that “Jarvis, run shift two” now reaches Shift 2, “run briefing one” reaches Briefing 1 and “show G P U load” reaches the registered GPU phrase. Added a local two-second room noise calibration and verified its saved threshold with a virtual microphone. Waveform smoothing now scales with elapsed time.
 - Added Linux archive creation and checksums for both desktop targets. The release workflow now runs for code changes on master, manual builds and version tags. It validates the tag version and the platform archives, and rechecks file hashes after artifact transfer.
 - Confirmed the Linux package rebuild and checksum check with a cached Electron archive and network access to downloads blocked. The packager now uses the same checksum list as the Electron installer.
+
+### v0.3.1 development
+
+- Added per-build RSA-3072 self-signing for the Linux archive, Windows ZIP and Windows installer. Windows SignTool and Inno Setup embed Authenticode signatures in the app, service, installer and uninstaller.
+- The release includes detached signatures and both public certificates. Linux passes the temporary signing key through a pipe. Windows creates a non-exportable key and removes it after the build. No system trust settings are changed.
+- Verified that a changed Linux archive fails its signature check. Added certificate fingerprint checks for Windows downloads and verification instructions for both platforms.
