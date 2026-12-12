@@ -106,6 +106,7 @@ export function Missions({ ai, configure }: { ai: AI; configure: () => void }) {
                 ) : (
                   <>
                     <button
+                      disabled={selected.provider !== ai.active}
                       onClick={() => {
                         pick(selected.title);
                         write(selected.description);

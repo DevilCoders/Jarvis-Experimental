@@ -14,6 +14,17 @@ from backend.speech import engines
 
 
 class Workbench(unittest.TestCase):
+    def test_isolated_sql(self):
+        run = lambda sql: self.client.post("/api/scratch", json={"sql": sql})
+        self.assertEqual(
+            run("create table a(b);insert into a values(42); select b from a").json()[
+                "rows"
+            ],
+            [["42"]],
+        )
+        self.assertEqual(run("select * from a").status_code, 422)
+        self.assertEqual(run("attach database 'other.db' as other").status_code, 422)
+
     def test_speech_bridges(self):
         self.assertEqual(
             engines.pronounce("CPU usage", {"cpu": "see pee you"}), "see pee you usage"

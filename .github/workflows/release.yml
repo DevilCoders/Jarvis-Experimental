@@ -57,6 +57,7 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           python scripts/ci-check.py npm run test:ui
           python scripts/ci-check.py npm run test:ai
+          python scripts/ci-check.py npm run test:station
           mkdir assets
           cp release/Jarvis-linux-x64.tar.gz assets/
           cp release/Jarvis-linux-x64.tar.gz.sig release/Jarvis-linux.pem assets/

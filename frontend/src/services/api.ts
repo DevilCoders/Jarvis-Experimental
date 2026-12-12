@@ -85,6 +85,7 @@ export type State =
 declare global {
   interface Window {
     desktop?: {
+      localHttp: (url: string, method: string, body: string) => Promise<string>;
       terminal: {
         start: (project: string, preset: string) => Promise<string | null>;
         input: (id: string, data: string | number[] | null) => void;

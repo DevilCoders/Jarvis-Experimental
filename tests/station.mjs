@@ -137,6 +137,12 @@ try {
   await panel.getByText("Saved index.html").waitFor();
   await click("Preview");
   await panel.frameLocator("iframe").getByText("Mission control").waitFor();
+  await panel.getByText("Developer tools", { exact: true }).click();
+  await click("Run SQL");
+  await panel
+    .locator("pre")
+    .filter({ hasText: /Jarvis SQL/ })
+    .waitFor();
   await close();
   console.log("PASS Monaco project, diff, checkpoint, restoration and sandbox preview");
   await open("Mission control");

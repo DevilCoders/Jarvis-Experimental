@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { FolderOpen, FilePlus2, Download, Save, GitCompare } from "lucide-react";
 import { api, request } from "../services/api";
+import { useMissions } from "../services/missions";
+import { DevTools } from "./DevTools";
 const Editor = lazy(() => import("./Editor"));
 export let currentProject = "";
 type Source = { text: string; base: string; versions: { id: number; stamp: number }[] };
@@ -14,6 +16,24 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 export function Builder() {
+  const jobs = useMissions();
+  const drafts = jobs.flatMap((j) =>
+    j.steps
+      .filter((s) => s.state === "done")
+      .flatMap((s) =>
+        Array.from(s.answer.matchAll(/\x60{3}([^\n]*)\n([\s\S]*?)\x60{3}/g), (m) => ({
+          label:
+            j.provider +
+            " · " +
+            s.role +
+            " · " +
+            m[1] +
+            " · " +
+            new Date(j.start).toLocaleTimeString(),
+          body: m[2],
+        })),
+      ),
+  );
   const [projects, list] = useState<string[]>([]),
     [name, choose] = useState(currentProject),
     [creating, create] = useState(false),
@@ -223,6 +243,29 @@ export function Builder() {
               />
             </label>
             <small>Saved files are plain text. Review edits before saving.</small>
+            {drafts.length > 0 && (
+              <label>
+                Mission drafts
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value && discard()) {
+                      edit(drafts[Number(e.target.value)].body);
+                      bump((n) => n + 1);
+                      view("diff");
+                      info("Review proposed replacement.");
+                    }
+                  }}
+                >
+                  <option value="">Review a proposal…</option>
+                  {drafts.map((d, i) => (
+                    <option key={i} value={i}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="bench codezone">
             <div className="bar">
@@ -319,6 +362,7 @@ export function Builder() {
           </div>
         </div>
       )}
+      <DevTools file={path} text={text} files={paths} />
     </section>
   );
 }

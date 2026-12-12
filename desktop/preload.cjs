@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("desktop", {
+  localHttp: (url, method, body) => ipcRenderer.invoke("local-http", url, method, body),
   terminal: {
     start: (name, preset) => ipcRenderer.invoke("terminal-open", name, preset),
     input: (id, data) => ipcRenderer.send("terminal-input", id, data),

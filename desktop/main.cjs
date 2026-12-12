@@ -40,6 +40,46 @@ function open(origin) {
   });
   const trusted = (frame) => frame === win.webContents.mainFrame && frame.url === origin + "/";
   require("./terminal.cjs")(win, trusted, projectPath);
+  ipcMain.handle("local-http", async (e, address, method, body) => {
+    if (
+      !trusted(e.senderFrame) ||
+      !["GET", "POST"].includes(method) ||
+      typeof body !== "string" ||
+      body.length > 20000
+    )
+      throw Error("Invalid request");
+    const url = new URL(address);
+    if (
+      url.protocol !== "http:" ||
+      url.hostname !== "127.0.0.1" ||
+      url.origin === origin ||
+      url.username ||
+      url.password
+    )
+      throw Error("Choose your own loopback HTTP service.");
+    const { response } = await dialog.showMessageBox(win, {
+      message: "Send this request to a local service?",
+      detail: method + " " + url.href + "\n" + (method === "POST" ? body : ""),
+      buttons: ["Cancel", "Send"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) return "Cancelled";
+    const result = await fetch(url, {
+      method,
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+      ...(method === "POST" ? { body, headers: { "Content-Type": "application/json" } } : {}),
+    });
+    const decoder = new TextDecoder();
+    let output = "HTTP " + result.status + "\n";
+    if (result.body)
+      for await (const chunk of result.body) {
+        output += decoder.decode(chunk, { stream: true });
+        if (output.length > 64000) return output.slice(0, 64000) + "\n[truncated]";
+      }
+    return output + decoder.decode();
+  });
   session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
     if (details.webContentsId === win.webContents.id && details.url.startsWith(origin + "/api/")) {
       details.requestHeaders["X-Jarvis-Session"] = sessionKey;

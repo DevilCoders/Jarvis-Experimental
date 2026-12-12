@@ -34,6 +34,8 @@ try {
     if ($LASTEXITCODE) { throw 'Portable UI and service test failed' }
     npm.cmd run test:ai
     if ($LASTEXITCODE) { throw 'Packaged AI provider test failed' }
+    npm.cmd run test:station
+    if ($LASTEXITCODE) { throw 'Packaged workbench test failed' }
 
     Invoke-Setup $installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"")
     $env:JARVIS_BINARY = Join-Path $target 'Jarvis.exe'
