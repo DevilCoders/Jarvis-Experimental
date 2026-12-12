@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("desktop", {
     },
   },
   display: (action) => ipcRenderer.send("display", action),
+  search: (q) => ipcRenderer.invoke("search", q),
   minimize: () => ipcRenderer.send("minimize"),
   fullscreen: () => ipcRenderer.send("fullscreen"),
   close: () => ipcRenderer.send("close"),

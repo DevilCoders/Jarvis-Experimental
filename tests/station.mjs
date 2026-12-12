@@ -105,6 +105,20 @@ try {
   await panel.getByLabel(/Recall matching/).click();
   await page.waitForFunction(() => document.querySelectorAll(".bench input:checked").length === 1);
   await close();
+  await open("Web Search");
+  await panel.getByText(/disabled in private-only mode/).waitFor();
+  await close();
+  await open("Research");
+  await fill("Source title or URL", "Desktop distribution guide");
+  await fill(
+    "Review source text",
+    "Check the signature before installation. Keep signed manifests for every release.",
+  );
+  await click("Save to encrypted memory");
+  await panel.getByText(/Saved source/).waitFor();
+  await fill("Find evidence", "signature");
+  await shot("research");
+  await close();
   await open("AI providers");
   await click("Inference lab");
   await fill("Compare with", "variant-2");

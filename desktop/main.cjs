@@ -117,6 +117,26 @@ function open(origin) {
     const error = await shell.openPath(projectPath(name));
     if (error) throw Error(error);
   });
+  ipcMain.handle("search", async (e, q) => {
+    if (
+      !trusted(e.senderFrame) ||
+      process.env.JARVIS_PRIVATE_ONLY === "1" ||
+      typeof q !== "string" ||
+      !q.trim() ||
+      q.length > 400
+    )
+      return false;
+    const { response } = await dialog.showMessageBox(win, {
+      message: "Send these search terms to DuckDuckGo?",
+      detail: q,
+      buttons: ["Cancel", "Open browser"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) return false;
+    await shell.openExternal("https://duckduckgo.com/?q=" + encodeURIComponent(q));
+    return true;
+  });
   ipcMain.handle("browser", async (e) => {
     if (!trusted(e.senderFrame)) return false;
     const { response } = await dialog.showMessageBox(win, {

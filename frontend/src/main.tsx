@@ -39,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
+import { WebSearch, Research } from "./panels/Research";
 import { Plugins } from "./panels/Plugins";
 import { AIStudio } from "./panels/AIStudio";
 import { Knowledge } from "./panels/Knowledge";
@@ -87,8 +88,8 @@ const capabilities: [LucideIcon, string, Panel?][] = [
   [ScanSearch, "Debug & Analyze", "Debug & Analyze"],
   [MonitorCog, "System Control", "System Control"],
   [Files, "File Management", "Builder"],
-  [Search, "Web Search"],
-  [BookOpen, "Research"],
+  [Search, "Web Search", "Web Search"],
+  [BookOpen, "Research", "Research"],
   [Workflow, "Automation", "Automation"],
   [Blocks, "Custom Workflows", "Custom Workflows"],
   [BrainCircuit, "Memory", "Memory"],
@@ -795,6 +796,8 @@ function App() {
             <Preferences boot={boot} bus={bus} save={save} close={() => open()} />
           )}
           {panel === "Plugins" && <Plugins />}
+          {panel === "Web Search" && <WebSearch locked={boot.ai.private_only} />}
+          {panel === "Research" && <Research memory={() => open("Knowledge")} />}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}

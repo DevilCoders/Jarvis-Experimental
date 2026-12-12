@@ -24,6 +24,8 @@ import {
 } from "../services/api";
 
 export type Panel =
+  | "Research"
+  | "Web Search"
   | "Plugins"
   | "Knowledge"
   | "Builder"

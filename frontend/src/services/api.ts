@@ -115,6 +115,7 @@ declare global {
         listen: (cb: (data: string | null) => void) => () => void;
       };
       display: (action: "pin" | "next") => void;
+      search: (q: string) => Promise<boolean>;
       minimize: () => void;
       fullscreen: () => void;
       close: () => void;

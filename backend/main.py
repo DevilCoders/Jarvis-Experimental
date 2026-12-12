@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import extensions, fleet, projects, scratch, vault
+from . import extensions, fleet, projects, research, scratch, vault
 from .providers.base import AssistantProvider
 from .providers.custom_api import Provider, ProviderError, installed_models
 from .providers.hub import AIHub, Ask, Selection
@@ -82,6 +82,7 @@ def create_app(
     app.include_router(vault.routes(store.path))
     app.include_router(projects.routes(folder))
     app.include_router(fleet.routes(folder, hub.private_only, transport))
+    app.post("/api/research/ocr")(research.extract)
     app.post("/api/scratch")(scratch.evaluate)
 
     @app.exception_handler(RequestValidationError)
