@@ -102,14 +102,16 @@ function Platform() {
   );
 }
 export function Hologram({ bus, busy }: { bus: AudioBus; busy: boolean }) {
-  const globe = useRef<HTMLCanvasElement>(null),
+  const caption = useRef<HTMLOutputElement>(null),
+    globe = useRef<HTMLCanvasElement>(null),
     wave = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let dispose: (() => void) | undefined;
     let disposed = false;
     loadLand()
       .then((atlas) => {
-        if (!disposed && globe.current) dispose = paintEarth(globe.current, atlas);
+        if (!disposed && globe.current)
+          dispose = paintEarth(globe.current, atlas, caption.current!);
       })
       .catch((error) => bus.onError(String(error)));
     return () => {
@@ -122,7 +124,14 @@ export function Hologram({ bus, busy }: { bus: AudioBus; busy: boolean }) {
     <>
       <Circuit />
       <div className="floor" />
-      <canvas className="earth" ref={globe} data-busy={busy} />
+      <canvas
+        className="earth"
+        ref={globe}
+        tabIndex={0}
+        aria-label="Interactive Earth. Drag or use arrow keys to rotate, Space to pause, Home to reset."
+        data-busy={busy}
+      />
+      <output ref={caption} className="globeLabel" aria-live="off" />
       <Platform />
       <canvas className="wave" ref={wave} />
     </>

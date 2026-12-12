@@ -64,7 +64,13 @@ With the application closed, run `npm.cmd run package` to build the ZIP and inst
 3. Say “Jarvis, go to sleep” and “Jarvis, wake up” to pause and resume. Sleep keeps the mic open for wake detection. Muting disconnects it. In Settings, choose continuous listening or require “Jarvis” at the start of each voice request. Typed input works in both modes.
 4. Adjust mic sensitivity, noise threshold and end-of-speech silence for your room. A headset helps with acoustic echo. Choose voice, speaking rate and volume separately. The app captures up to 20 seconds per utterance. Recognition accuracy varies with speech, noise and the installed vocabulary.
 
-The waveform uses microphone and playback samples, with RMS amplitude and spectrum data from Web Audio. It settles to a flat line in silence. The globe is a rotating orthographic projection with a generated map texture and projected city connections. Its independent animation runs at up to 30 FPS. The audio layer uses the display animation clock.
+The waveform uses microphone and playback samples, with RMS amplitude and spectrum data from Web Audio. It settles to a flat line in silence. The audio layer uses the display animation clock.
+
+## Explore the globe
+
+Three.js renders a rotating, tilting Earth using a local Natural Earth map. Without WebGL2 the app uses a software Canvas projection. Pulsing red markers show 41 approximate city centres. The animated connections are illustrative and do not represent live locations or actual traffic. Hover a marker for its name and coordinates.
+
+Drag to rotate and tilt. Click the globe or focus it with Tab, then use the arrow keys to navigate, Space to pause or resume, and Home to reset the view. Automatic rotation starts paused when the OS requests reduced motion. The voice waveform stays independent of the city animations.
 
 ## Program the assistant
 
@@ -121,7 +127,9 @@ npm run package
 
 The Python suite checks matching, storage, validation, origin restrictions, WebSocket metrics and offline speech. The UI suite starts temporary services and Chromium, feeds synthesized audio through a virtual MediaStream, checks the waveform, edits and restores queries, restarts the service and verifies persistence. Set `CHROMIUM` if Chromium is outside /usr/bin/chromium. Set `SHOTS` to an existing directory to capture screenshots. The Electron check (headless on Linux) requires native Chromium sandbox support and uses a fake microphone and a temporary profile.
 
-Packaging creates an unpacked, unsigned Linux build at `release/Jarvis-linux-x64/Jarvis`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
+With `npm run serve` running in another terminal, `npm run test:globe` checks both rendering paths in a WebGL2-capable Chromium, including camera controls, a city coordinate and changes in red pixel intensity.
+
+On Linux, packaging creates an unpacked, unsigned build at `release/Jarvis-linux-x64/Jarvis`. Keep the entire folder together. PyInstaller includes the Python service, assets and local models. Linux system libraries and a desktop session are still required. Test the bundle with these commands.
 
 ```bash
 JARVIS_SERVICE="$PWD/release/Jarvis-linux-x64/resources/service/service" npm run test:ui

@@ -11,6 +11,7 @@
     "test": "node scripts/python.mjs -m unittest discover -s tests -v",
     "test:ui": "node tests/ui.mjs",
     "package": "npm run build && node scripts/package.mjs",
+    "test:globe": "node tests/globe.mjs",
     "test:desktop": "node tests/desktop.mjs"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
@@ -27,6 +29,7 @@
     "@electron/packager": "^20.3.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@types/topojson-client": "^3.1.5",
     "electron": "^42.11.18",
     "playwright-core": "^1.66.0",

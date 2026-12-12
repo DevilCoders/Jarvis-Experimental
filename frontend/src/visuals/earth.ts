@@ -1,3 +1,4 @@
+import { drawNetwork } from "./network";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import atlasUrl from "world-atlas/land-50m.json?url";
@@ -38,7 +39,7 @@ function texture(atlas: Topology) {
     }
   }
   const pixels = ctx.getImageData(0, 0, W, H).data;
-  const raster = new Uint8ClampedArray(W * H);
+  const raster = new Uint8Array(W * H);
   for (let i = 0; i < raster.length; i++) {
     const x = i % W,
       y = i >> 11;
@@ -49,56 +50,70 @@ function texture(atlas: Topology) {
     const coverage =
       0.65 + 0.22 * Math.sin(x * 0.05 + y * 0.012) + 0.13 * Math.sin(y * 0.08 - x * 0.1);
     const lights = mask > 0 && noise > 0.957 ? 170 : 0;
-    raster[i] =
+    raster[i] = Math.min(
+      255,
       grid +
-      (mask > 0
-        ? mask * (0.16 + noise * (point ? 1.38 : 0.32)) * coverage + lights + (mask > 165 ? 85 : 0)
-        : noise * 6 + (noise > 0.996 ? 55 : 0));
+        (mask > 0
+          ? mask * (0.16 + noise * (point ? 1.38 : 0.32)) * coverage +
+            lights +
+            (mask > 165 ? 85 : 0)
+          : noise * 6 + (noise > 0.996 ? 55 : 0)),
+    );
   }
   return raster;
 }
 
-function sphere(atlas: Topology) {
+// Software fallback for computers without WebGL2. Only depth and lighting are
+// fixed. Inverse rotation recomputes UVs at each frame to support true tilt.
+function cpuGlobe(tex: Uint8Array) {
   const surface = document.createElement("canvas");
-  const n = (surface.width = surface.height = 560);
+  const n = (surface.width = surface.height = 440);
   const ctx = surface.getContext("2d")!;
-  const tex = texture(atlas),
-    frame = ctx.createImageData(n, n);
-  const uv = new Int32Array(n * n).fill(-1),
+  const frame = ctx.createImageData(n, n),
+    data = frame.data;
+  const depth = new Float32Array(n * n),
     rim = new Float32Array(n * n),
     shade = new Float32Array(n * n);
-  const pitch = 0.31;
+  const position = Float32Array.from({ length: n }, (_, i) => ((i + 0.5) * 2) / n - 1);
   for (let i = 0; i < n * n; i++) {
-    const x = (((i % n) + 0.5) * 2) / n - 1,
-      y = 1 - ((Math.floor(i / n) + 0.5) * 2) / n;
+    const x = position[i % n],
+      y = -position[Math.floor(i / n)];
     const z = Math.sqrt(1 - x * x - y * y);
     if (!Number.isFinite(z)) continue;
-    const lat = Math.asin(y * Math.cos(pitch) + z * Math.sin(pitch));
-    const lon = Math.atan2(x, z * Math.cos(pitch) - y * Math.sin(pitch));
-    uv[i] = (Math.floor((0.5 - lat / Math.PI) * H) << 11) + Math.floor((0.5 + lon / TAU) * W);
+    depth[i] = z;
     rim[i] = Math.pow(1 - z, 3) * 210 + Math.pow(1 - z, 1.3) * 38;
     shade[i] = 0.88 + 0.34 * y + 0.36 * (1 - z);
-    frame.data[i * 4 + 3] = 255;
+    data[i * 4 + 3] = 255;
   }
-  let previous = -1;
-  return (angle: number) => {
-    const offset = ((angle / TAU) * W + W) % W;
-    if (Math.abs(offset - previous) < 0.07) return surface;
-    previous = offset;
-    const frac = offset % 1,
-      whole = offset | 0,
-      data = frame.data;
-    for (let i = 0; i < uv.length; i++) {
-      const a = uv[i];
-      if (a < 0) continue;
-      const row = a & ~2047,
-        u = a + whole;
-      const t =
-        (tex[row | (u & 2047)] * (1 - frac) + tex[row | ((u + 1) & 2047)] * frac) * shade[i];
-      const b = t + rim[i];
-      data[i * 4] = Math.max(0, b - 165) * 1.8;
-      data[i * 4 + 1] = 12 + b * 1.12;
-      data[i * 4 + 2] = 25 + b * 1.66;
+  let previous = NaN,
+    lastPitch = NaN;
+  return (angle: number, pitch: number) => {
+    if (angle === previous && pitch === lastPitch) return surface;
+    previous = angle;
+    lastPitch = pitch;
+    const cos = Math.cos(pitch),
+      sin = Math.sin(pitch),
+      offset = (0.5 + angle / TAU) * W;
+    for (let j = 0; j < n; j++) {
+      const y = -position[j];
+      for (let k = 0; k < n; k++) {
+        const i = j * n + k,
+          z = depth[i];
+        if (!z) continue;
+        const u = offset + (Math.atan2(position[k], z * cos - y * sin) * W) / TAU;
+        const v = (0.5 - Math.asin(Math.max(-1, Math.min(1, y * cos + z * sin))) / Math.PI) * H;
+        const row = Math.min(H - 1, Math.floor(v)) * W;
+        const col = Math.floor(u),
+          fraction = u - col;
+        const light =
+          (tex[row + (col & (W - 1))] * (1 - fraction) +
+            tex[row + ((col + 1) & (W - 1))] * fraction) *
+            shade[i] +
+          rim[i];
+        data[i * 4] = Math.max(0, light - 165) * 1.8;
+        data[i * 4 + 1] = 12 + light * 1.12;
+        data[i * 4 + 2] = 25 + light * 1.66;
+      }
     }
     ctx.putImageData(frame, 0, 0);
     return surface;
@@ -115,80 +130,113 @@ function spark(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
-// City nodes are projected in the same coordinate system as the surface.
-const nodes = [
-  [-74, 40],
-  [-46, -23],
-  [-0.1, 51],
-  [2, 48],
-  [31, 30],
-  [37, 55],
-  [77, 28],
-  [116, 40],
-  [139, 36],
-  [103, 1],
-  [55, 25],
-  [28, -26],
-  [-122, 37],
-  [18, 59],
-  [36, -1],
-  [151, -34],
-  [-99, 19],
-  [-5, 34],
-  [12, 42],
-  [100, 14],
-  [3, 6],
-  [67, 25],
-  [-58, -34],
-  [121, 31],
-  [29, 41],
-  [47, -19],
-  [73, 19],
-  [-80, 26],
-];
-function network(c: CanvasRenderingContext2D, angle: number, t: number) {
-  const pts = nodes.map(([lon, lat]) => {
-    const a = (lon * TAU) / 360 - angle,
-      b = (lat * TAU) / 360;
-    const x = Math.sin(a) * Math.cos(b),
-      z = Math.cos(a) * Math.cos(b);
-    return [
-      x,
-      -Math.sin(b) * Math.cos(0.31) + z * Math.sin(0.31),
-      z * Math.cos(0.31) + Math.sin(b) * Math.sin(0.31),
-    ];
-  });
-  pts.forEach(([x, y, z], i) => {
-    if (z < 0) return;
-    for (let j = 0; j < i; j++) {
-      const [u, v, w] = pts[j];
-      const d = Math.hypot(u - x, v - y);
-      if (w < 0 || d > 0.86 || d < 0.16 || (i + j) % 3 === 1) continue;
-      const mx = (u + x) * (0.5 + d * 0.14),
-        my = (v + y) * (0.5 + d * 0.14) - d * 0.2;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.quadraticCurveTo(mx, my, u, v);
-      c.strokeStyle = (i + j) % 5 === 0 ? "#62faffac" : "#23ceff68";
-      c.lineWidth = 0.003;
-      c.stroke();
-      const p = (t * 0.21 + i * 0.37 + j * 0.57) % 1,
-        q = 1 - p;
-      if ((i + j) % 4 === 0)
-        spark(
-          c,
-          x * q * q + 2 * p * q * mx + u * p * p,
-          y * q * q + 2 * p * q * my + v * p * p,
-          0.024,
-        );
-    }
-    spark(c, x, y, 0.048 + 0.02 * Math.sin(t * 2 + i));
-  });
-}
+export function paintEarth(canvas: HTMLCanvasElement, atlas: Topology, caption: HTMLElement) {
+  const c = canvas.getContext("2d")!;
+  const tex = texture(atlas);
+  let software: ReturnType<typeof cpuGlobe> | undefined;
+  let gpu: ReturnType<typeof import("./globe").gpuGlobe> | undefined;
+  let disposed = false;
+  const gl = document
+    .createElement("canvas")
+    .getContext("webgl2", { alpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
+  canvas.dataset.renderer = "canvas";
+  if (gl)
+    void import("./globe")
+      .then(({ gpuGlobe }) => {
+        if (disposed) return;
+        gpu = gpuGlobe(gl, tex, W);
+        canvas.dataset.renderer = "three";
+        software = undefined;
+      })
+      .catch(() => {
+        canvas.dataset.renderer = "canvas";
+      });
 
-export function paintEarth(canvas: HTMLCanvasElement, atlas: Topology) {
-  const c = canvas.getContext("2d")!,
-    draw = sphere(atlas);
+  let drag: { id: number; x: number; y: number } | null = null;
+  let pointer: number[] | null = null;
+  let phase = 0,
+    latitude = 0.25,
+    paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let heldUntil = 0;
+  const clamp = (n: number) => Math.max(-1.5, Math.min(1.5, n));
+  const radius = () => Math.min(canvas.clientWidth * 0.249, canvas.clientHeight * 0.338);
+  const signal = new AbortController();
+  const options = { signal: signal.signal };
+  function move(e: PointerEvent) {
+    const bounds = canvas.getBoundingClientRect(),
+      r = radius();
+    if (!r) return;
+    pointer = [
+      (e.clientX - bounds.left - bounds.width / 2) / r,
+      (e.clientY - bounds.top - bounds.height * 0.385) / r,
+    ];
+    if (drag && drag.id === e.pointerId) {
+      angle -= (e.clientX - drag.x) / r;
+      latitude = clamp(latitude + (e.clientY - drag.y) / r);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    }
+  }
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (drag || e.button !== 0) return;
+      move(e);
+      if (!pointer || Math.hypot(...pointer) > 1.1) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.focus({ preventScroll: true });
+    },
+    options,
+  );
+  canvas.addEventListener("pointermove", move, options);
+  canvas.addEventListener(
+    "pointerleave",
+    () => {
+      pointer = null;
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "lostpointercapture",
+    () => {
+      drag = null;
+      heldUntil = performance.now() + 1800;
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "keydown",
+    (e) => {
+      switch (e.key) {
+        case "ArrowLeft":
+          angle -= 0.23;
+          break;
+        case "ArrowRight":
+          angle += 0.23;
+          break;
+        case "ArrowUp":
+          latitude = clamp(latitude + 0.17);
+          break;
+        case "ArrowDown":
+          latitude = clamp(latitude - 0.17);
+          break;
+        case " ":
+          paused = !paused;
+          break;
+        case "Home":
+          angle = 0.32;
+          phase = 0;
+          latitude = 0.25;
+          break;
+        default:
+          return;
+      }
+      heldUntil = performance.now() + 1400;
+      e.preventDefault();
+    },
+    options,
+  );
   const stars = Array.from({ length: 220 }, () => [
     Math.random() * 5 - 2.5,
     Math.random() * 2.5,
@@ -216,7 +264,15 @@ export function paintEarth(canvas: HTMLCanvasElement, atlas: Topology) {
     c.clearRect(-5, -3, 10, 7);
     const busy = canvas.dataset.busy === "true";
     spin += dt * (busy ? 0.93 : 0.105);
-    angle = (angle + dt * 0.037) % TAU;
+    if (!drag && !paused && ms >= heldUntil) {
+      phase += dt;
+      angle = (angle + dt * 0.122) % TAU;
+      latitude += (0.25 - latitude) * (1 - Math.exp(-dt * 0.22));
+    }
+    const pitch = clamp(latitude + 0.23 * Math.sin(phase * 0.31));
+    canvas.dataset.longitude = angle.toFixed(4);
+    canvas.dataset.latitude = pitch.toFixed(4);
+    canvas.dataset.paused = String(paused);
     for (const [x, y, a] of stars) {
       c.fillStyle = "rgba(57,208,255," + (0.46 + 0.4 * Math.sin(t * 1.4 + a * 52)) + ")";
       const s = 0.002 + 0.007 * a;
@@ -267,7 +323,9 @@ export function paintEarth(canvas: HTMLCanvasElement, atlas: Topology) {
     c.save();
     c.shadowBlur = 24 * scale;
     c.shadowColor = "#008dff";
-    c.drawImage(draw(angle), -1, -1, 2, 2);
+    const useGPU = gpu && gl && !gl.isContextLost();
+    const globe = useGPU ? gpu!.draw(angle, pitch) : (software ??= cpuGlobe(tex))(angle, pitch);
+    c.drawImage(globe, -1, -1, 2, 2);
     c.shadowBlur = 7 * scale;
     c.shadowColor = "#07e8ff";
     c.strokeStyle = "#38ebffe6";
@@ -276,10 +334,23 @@ export function paintEarth(canvas: HTMLCanvasElement, atlas: Topology) {
     c.lineWidth = 0.008;
     c.stroke();
     c.restore();
-    network(c, angle, t);
+    const city = drawNetwork(c, angle, pitch, t, r, pointer);
+    const label =
+      city ||
+      (canvas === document.activeElement
+        ? paused
+          ? "Rotation paused · Space to resume"
+          : "Drag or use arrows · Space to pause"
+        : "");
+    if (caption.textContent !== label) caption.textContent = label;
     orbit(true);
     spark(c, 0, -1, 0.12);
   };
   tick(performance.now());
-  return () => cancelAnimationFrame(id);
+  return () => {
+    disposed = true;
+    signal.abort();
+    gpu?.dispose();
+    cancelAnimationFrame(id);
+  };
 }

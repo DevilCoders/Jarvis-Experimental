@@ -22,3 +22,7 @@ Windows packaging — target Windows x64 alongside primary Linux x64. Added nati
 Workflow milestone — added named, ordered read-only briefings with manual, voice and daily triggers. Daily time slots are claimed atomically in SQLite. Configuration backups include schedules and accept previous backups. Added tests for duplicate triggers, prohibited actions, unavailable steps, competing clients, restart persistence, and GUI workflow editing.
 
 Speech correction — the Windows speech round-trip produced an incomplete transcription. The local recognizer now considers near-tied full-command hypotheses while keeping unknown and unrestricted speech on the normal fallback path.
+
+Globe milestone — implemented a WebGL2 sphere in Three.js with an orthographic Canvas fallback, continuous pitch and yaw, keyboard navigation and drag control. Red pulses follow 41 city coordinates and great-circle routes. The visual test exercises both renderers, including the Cairo label, motion and pulse changes. Marker pulses are illustrative.
+
+Platform validation — on the Windows Server 2022 runner, exercised portable service extraction, voice and workflow checks, silent per-user installation, Electron launch with a simulated microphone, and uninstall. Linux remains the main development platform. Added a shared checksum-verified model cache and a Maven Central mirror for temporary repository limits.
