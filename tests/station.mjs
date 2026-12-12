@@ -105,6 +105,18 @@ try {
   await panel.getByLabel(/Recall matching/).click();
   await page.waitForFunction(() => document.querySelectorAll(".bench input:checked").length === 1);
   await close();
+  await page.keyboard.press("Control+k");
+  await shot("launcher");
+  await fill("Find tool", "deadline");
+  await page.keyboard.press("Enter");
+  await fill("Task name", "Verify signatures");
+  await click("Add task");
+  await panel.getByLabel("Status of Verify signatures").selectOption("Active");
+  await fill("Task name", "Publish developer guide");
+  await click("Add task");
+  await panel.getByLabel("Status of Publish developer guide").waitFor();
+  await shot("board");
+  await close();
   await open("Web Search");
   await panel.getByText(/disabled in private-only mode/).waitFor();
   await close();

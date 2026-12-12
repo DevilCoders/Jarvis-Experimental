@@ -1226,3 +1226,13 @@ textarea {
   --line: #855dc4;
   --glow: 0 0 7px #bc59ff88;
 }
+.taskGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
+  gap: 0.8em;
+  align-items: stretch;
+}
+.taskGrid > section {
+  align-content: start;
+  min-height: 12em;
+}

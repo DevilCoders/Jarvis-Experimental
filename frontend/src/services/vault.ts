@@ -2,9 +2,18 @@ import { useSyncExternalStore } from "react";
 import { api } from "./api";
 
 export type RecordKind =
-  "note" | "document" | "conversation" | "preference" | "correction" | "decision" | "mission";
+  | "note"
+  | "document"
+  | "conversation"
+  | "preference"
+  | "correction"
+  | "decision"
+  | "mission"
+  | "task";
 export type Memory = {
   id: string;
+  lane?: "Backlog" | "Active" | "Done";
+  due?: number;
   kind: RecordKind;
   project: string;
   title: string;
@@ -59,6 +68,9 @@ async function decrypt(box: Envelope, key: CryptoKey): Promise<VaultData> {
       d.entries.some(
         (e: Memory) =>
           !Number.isFinite(e.updated) ||
+          (e.due !== undefined &&
+            (!Number.isSafeInteger(e.due) || !Number.isFinite(new Date(e.due).getTime()))) ||
+          (e.lane !== undefined && !["Backlog", "Active", "Done"].includes(e.lane)) ||
           [e.kind, e.id, e.title, e.project, e.text, e.tags].some((v) => typeof v !== "string"),
       )
     )

@@ -40,6 +40,9 @@ import {
 } from "lucide-react";
 import { Workflows } from "./panels/Workflows";
 import { WebSearch, Research } from "./panels/Research";
+import { Launcher } from "./panels/Launcher";
+import { Board, due } from "./panels/Board";
+import { useVault } from "./services/vault";
 import { Audit } from "./panels/Audit";
 import { Lights } from "./panels/Lights";
 import { Plugins } from "./panels/Plugins";
@@ -160,7 +163,7 @@ function HudPanel({
     </section>
   );
 }
-function Header({ state, online }: { state: State; online: boolean }) {
+function Header({ state, online, launch }: { state: State; online: boolean; launch: () => void }) {
   const native = window.desktop;
   return (
     <header>
@@ -203,6 +206,9 @@ function Header({ state, online }: { state: State; online: boolean }) {
       <div className="window">
         <Clock />
         <div>
+          <button title="Find tools (Ctrl+K)" aria-label="Find tools" onClick={launch}>
+            <Search />
+          </button>
           {native && (
             <button aria-label="Minimize" onClick={native.minimize}>
               <Minus />
@@ -261,6 +267,10 @@ function App() {
   const running = missions.filter((j) => j.state === "running").length;
   const [bus] = useState(() => new AudioBus());
   const [state, setState] = useState<State>("INITIALIZING");
+  const vault = useVault();
+  const pendingTasks = vault?.entries.filter(
+    (m) => m.project === vault.project && due(m, Date.now()),
+  ).length;
   const [scene, display] = useState<Scene>("Earth");
   const [boot, setBoot] = useState<Boot>(),
     [metrics, setMetrics] = useState<Metrics>();
@@ -492,6 +502,10 @@ function App() {
       },
     );
     const keyboard = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "k" && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        open("Find tools");
+      }
       if (e.key === "Escape" && !e.defaultPrevented) open();
     };
     window.addEventListener("keydown", keyboard);
@@ -528,7 +542,11 @@ function App() {
           : "Type a request or enable voice input";
   return (
     <div className="shell" data-state={state} data-theme={config?.settings.theme}>
-      <Header state={state} online={!!boot && state !== "OFFLINE"} />
+      <Header
+        launch={() => open("Find tools")}
+        state={state}
+        online={!!boot && state !== "OFFLINE"}
+      />
       <main>
         <aside className="left">
           <HudPanel title="Capabilities" icon={Blocks} variant="cap">
@@ -724,18 +742,20 @@ function App() {
                       ? "Receiving speech"
                       : "Waiting for your command…"}
             </div>
-            <div>
+            <button onClick={() => open("Task board")}>
               <CircleCheckBig />
-              {state === "OFFLINE"
-                ? "Service offline"
-                : state === "ERROR"
-                  ? "Check assistant log"
-                  : sleeping
-                    ? "Sleep mode"
-                    : mic
-                      ? "Listening enabled"
-                      : "Ready to assist"}
-            </div>
+              {pendingTasks
+                ? pendingTasks + " tasks due"
+                : state === "OFFLINE"
+                  ? "Service offline"
+                  : state === "ERROR"
+                    ? "Check assistant log"
+                    : sleeping
+                      ? "Sleep mode"
+                      : mic
+                        ? "Listening enabled"
+                        : "Task board"}
+            </button>
             <button onClick={() => open("Memory")}>
               <HistoryIcon />
               {turns.length
@@ -806,6 +826,8 @@ function App() {
           {panel === "Research" && <Research memory={() => open("Knowledge")} />}
           {panel === "Lighting" && <Lights locked={boot.ai.private_only} />}
           {panel === "Activity" && <Audit ai={boot.ai} />}
+          {panel === "Find tools" && <Launcher open={open} />}
+          {panel === "Task board" && <Board open={open} />}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}

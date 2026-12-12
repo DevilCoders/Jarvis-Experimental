@@ -169,6 +169,7 @@ export function Knowledge() {
                   "document",
                   "conversation",
                   "mission",
+                  "task",
                 ].map((k) => (
                   <option key={k}>{k}</option>
                 ))}

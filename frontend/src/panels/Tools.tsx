@@ -28,6 +28,8 @@ export type Panel =
   | "Web Search"
   | "Lighting"
   | "Activity"
+  | "Find tools"
+  | "Task board"
   | "Plugins"
   | "Knowledge"
   | "Builder"
