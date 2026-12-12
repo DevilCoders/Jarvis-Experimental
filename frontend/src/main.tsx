@@ -43,6 +43,7 @@ import { WebSearch, Research } from "./panels/Research";
 import { Launcher } from "./panels/Launcher";
 import { Board, due } from "./panels/Board";
 import { useVault } from "./services/vault";
+import { Alerts, useAlerts } from "./panels/Alerts";
 import { Audit } from "./panels/Audit";
 import { Lights } from "./panels/Lights";
 import { Plugins } from "./panels/Plugins";
@@ -288,6 +289,7 @@ function App() {
   const session = memory.current;
   const current = turns[0];
   const config = boot?.config;
+  const feed = useAlerts(metrics, config?.settings.alerts, state !== "OFFLINE" && !sleeping);
   const activity = usePipelines(config, metrics, state !== "OFFLINE" && !sleeping);
   const busy = ["PROCESSING", "EXECUTING", "RESPONDING"].includes(state);
   function transition(next: State) {
@@ -730,18 +732,20 @@ function App() {
               <ListChecks />
               Mission control {running ? "· " + running + " active" : ""}
             </button>
-            <div>
+            <button title="System alerts" onClick={() => open("Alerts")}>
               <CircleDot />
-              {busy
-                ? "Processing request"
-                : state === "SPEAKING"
-                  ? "Playing response"
-                  : sleeping
-                    ? "Waiting for wake word"
-                    : state === "USER_SPEAKING"
-                      ? "Receiving speech"
-                      : "Waiting for your command…"}
-            </div>
+              {feed.unread
+                ? feed.unread + " system alerts"
+                : busy
+                  ? "Processing request"
+                  : state === "SPEAKING"
+                    ? "Playing response"
+                    : sleeping
+                      ? "Waiting for wake word"
+                      : state === "USER_SPEAKING"
+                        ? "Receiving speech"
+                        : "Waiting for your command…"}
+            </button>
             <button onClick={() => open("Task board")}>
               <CircleCheckBig />
               {pendingTasks
@@ -828,6 +832,9 @@ function App() {
           {panel === "Activity" && <Audit ai={boot.ai} />}
           {panel === "Find tools" && <Launcher open={open} />}
           {panel === "Task board" && <Board open={open} />}
+          {panel === "Alerts" && (
+            <Alerts feed={feed} config={boot.config} save={save} open={open} />
+          )}
           {panel === "Calculator" && <Calculator />}
           {panel === "Knowledge" && <Knowledge />}
           {panel === "Builder" && <Builder />}
@@ -874,6 +881,7 @@ function App() {
                 <button onClick={() => open("Infrastructure")}>Infrastructure</button>
                 <button onClick={() => open("Plugins")}>Plugins</button>
                 <button onClick={() => open("Lighting")}>Lighting</button>
+                <button onClick={() => open("Alerts")}>Alerts</button>
                 {window.desktop && (
                   <>
                     <button onClick={() => window.desktop?.display("pin")}>

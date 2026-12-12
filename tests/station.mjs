@@ -8,6 +8,18 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
+import { detector } from "../frontend/src/services/signals.ts";
+const sample = detector(),
+  limits = { enabled: true, samples: 2, cpu: 95 };
+const tick = (value) => sample({ cpu: value }, limits, Date.now());
+assert.deepEqual(tick(100), []);
+assert.deepEqual(tick(10), []);
+assert.deepEqual(tick(99), []);
+assert.equal(tick(99)[0].recovery, false);
+assert.deepEqual(tick(99), []);
+assert.deepEqual(tick(85), []);
+assert.equal(tick(87)[0].recovery, true);
+
 const dir = await mkdtemp(path.join(os.tmpdir(), "jarvis-station-"));
 const service = process.env.JARVIS_SERVICE;
 const child = spawn(
@@ -243,6 +255,15 @@ try {
   await shot("activity");
   await click("Clear session activity");
   await panel.getByText(/0 events/).waitFor();
+  await close();
+  await open("System Control");
+  await click("Alerts");
+  await panel.getByLabel("Enable monitoring").check();
+  await click("Save alerts");
+  await panel.getByText(/Saved alert settings/).waitFor();
+  await shot("alerts");
+  await click("Snooze one hour");
+  await click("Resume now");
   await close();
   // Additional workflows
   assert.deepEqual(errors, []);

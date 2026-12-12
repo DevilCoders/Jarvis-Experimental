@@ -9,6 +9,7 @@ export type Rule = {
   mode: "exact" | "keyword" | "fuzzy";
 };
 export type Settings = {
+  alerts: import("./signals").Limits;
   theme: string;
   wake_phrase: string;
   recognition: "vosk" | "whisper";
@@ -60,6 +61,7 @@ export type Config = {
 export type Metrics = {
   cpu: number;
   ram: number;
+  disk: number | null;
   available: number;
   gpu: number | null;
   vram: number | null;

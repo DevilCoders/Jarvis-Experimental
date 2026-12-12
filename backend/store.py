@@ -12,7 +12,20 @@ from .speech.audio import VOICES
 from .workflows import Workflow
 
 
+class Limits(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    samples: int = Field(default=5, ge=2, le=30)
+    cpu: int = Field(default=95, ge=1, le=100)
+    ram: int = Field(default=90, ge=1, le=100)
+    gpu: int = Field(default=98, ge=1, le=100)
+    vram: int = Field(default=95, ge=1, le=100)
+    disk: int = Field(default=90, ge=1, le=100)
+    temp: int = Field(default=85, ge=1, le=130)
+
+
 class Settings(BaseModel):
+    alerts: Limits = Field(default_factory=Limits)
     model_config = ConfigDict(extra="forbid")
     theme: Literal["Ice", "Aurora", "Solar", "Violet"] = "Ice"
     voice: str = "en-us"

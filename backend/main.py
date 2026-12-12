@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
+import psutil
 import uvicorn
 from fastapi import (
     FastAPI,
@@ -157,6 +158,13 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    def sample():
+        try:
+            disk = psutil.disk_usage(str(folder)).percent
+        except OSError:
+            disk = None
+        return metrics() | {"disk": disk}
+
     @app.get("/api/init")
     def init():
         return {
@@ -166,7 +174,7 @@ def create_app(
             "languages": languages(),
             "voices": VOICES,
             "engines": engines.engines(),
-            "metrics": metrics(),
+            "metrics": sample(),
         }
 
     @app.put("/api/config")
@@ -320,7 +328,7 @@ def create_app(
         try:
             while True:
                 await ws.receive_text()
-                await ws.send_json(await run_in_threadpool(metrics))
+                await ws.send_json(await run_in_threadpool(sample))
         except WebSocketDisconnect:
             pass
 

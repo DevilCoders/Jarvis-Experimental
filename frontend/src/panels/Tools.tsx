@@ -30,6 +30,7 @@ export type Panel =
   | "Activity"
   | "Find tools"
   | "Task board"
+  | "Alerts"
   | "Plugins"
   | "Knowledge"
   | "Builder"

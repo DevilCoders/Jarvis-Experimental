@@ -45,6 +45,12 @@ try {
   await page.getByText("Mic offline").waitFor({ timeout: 5000 });
   console.log("PASS desktop microphone consent and disconnect on a simulated device");
   await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.getByRole("button", { name: "Start terminal" }).waitFor();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(process.env.SHOTS, "Jarvis-terminal.png") });
+  }
   await page.getByRole("button", { name: "Start terminal" }).click();
   await page.getByText(/Local shell active/).waitFor({ timeout: 10000 });
   await page.keyboard.type("echo JARVIS_TEST_PTY");
@@ -54,8 +60,6 @@ try {
     null,
     { timeout: 10000 },
   );
-  if (process.env.SHOTS)
-    await page.screenshot({ path: path.join(process.env.SHOTS, "Jarvis-terminal.png") });
   await page.getByRole("button", { name: "End session" }).click();
   console.log("PASS approved interactive desktop terminal");
   console.log(
